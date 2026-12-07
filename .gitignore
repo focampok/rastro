@@ -3,12 +3,14 @@ node_modules/
 
 # Build y artefactos
 dist/
+dist-partner/
 coverage/
 
 # Entorno local (nunca versionar secretos)
 .env
 .env.*
 .agent.env
+.claude/settings.local.json
 
 # Sistema / editor
 .DS_Store

@@ -1,0 +1,4 @@
+# CORS for the partner origin's public artifacts.
+/*
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff

@@ -1,0 +1,5 @@
+# CORS for public, machine-readable artifacts (spec §3.3, §6).
+# Static hosts that support Netlify/Cloudflare-style _headers read this file.
+/*
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
