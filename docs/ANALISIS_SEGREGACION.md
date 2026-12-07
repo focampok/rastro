@@ -106,3 +106,8 @@ En el escenario de un solo agente estos mocks siguen siendo útiles como fixture
 7. **Cierre del hito:** informe de revisión con desviaciones y pendientes para el prompt 2 (ítems 7–8).
 
 Sin ramas `agent/<rol>` ni worktrees en esta fase.
+
+---
+
+**Estado:** el 7 dic 2026 se ejecutó el prompt 1 en una sola sesión. Resultado, desviaciones
+y pendientes en `docs/reports/integrador.md`.

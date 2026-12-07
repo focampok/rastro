@@ -57,16 +57,21 @@ Al terminar (o al bloquearte), escribe `docs/reports/<rol>.md`:
 
 ## 6. Comandos del proyecto
 
-> El integrador completa esto en el kickoff según el stack real del handoff.
-
-- Instalar dependencias: `<pendiente>`
-- Ejecutar en desarrollo: `<pendiente>`
-- Pruebas: `<pendiente>`
-- Lint / formato: `<pendiente>`
-- Build: `<pendiente>`
+- Instalar dependencias: `npm install`
+- Ejecutar en desarrollo (dos terminales): `npm run dev` (origen Rastro, `http://localhost:5173`) y `npm run dev:partner` (origen par, `http://localhost:5174`)
+- Pruebas: `npm test` (suite de Vitest; 33 pruebas al cierre del hito 1)
+- Lint / formato: no configurado todavía; no se añadió ESLint/Prettier en el hito 1
+- Build: `npm run build` (sitio principal en `dist/`) y `npm run build:partner` (par en `dist-partner/`)
+- Preview del build: `npm run preview` y `npm run preview:partner`
 
 ## 7. Convenciones del proyecto
 
-> Se completa en el kickoff: lenguaje(s), framework(s), estilo, estructura de carpetas.
-
-- Stack detectado: `<pendiente>`
+- Stack detectado: JavaScript vanilla (ESM) + Vite 8; WebCrypto (Ed25519/SHA-256); IndexedDB; Vitest 5. Sin backend propio.
+- Estructura: `src/rastro/` (núcleo de trazabilidad), `src/ui/` (interfaz e i18n), `public/` (artefactos estáticos, manifiesto, red, acciones y runtime vendorizado), `partner/` (segundo origen), `tests/`.
+- Runtime: `public/runtime/` y `partner/public/runtime/` son copias **byte-idénticas** del runtime oficial; no se editan. Si cambia la spec, se reemplazan desde el repo oficial y se anota la versión.
+- Cripto: JSON canónico RFC 8785, SHA-256 y Ed25519 solo con WebCrypto. No se añaden librerías de cripto.
+- Contrato de datos: `docs/CONTRACT.md` (entrada `rastro-log-v1`, export, IndexedDB, hooks).
+- Idioma: UI bilingüe ES/EN; entradas de bitácora en inglés técnico; documentación del proyecto en español.
+- Datos: todo dato de demostración se etiqueta «simulado»/«simulated». Nunca se registran secretos, llaves privadas ni claves BYOK.
+- Lenguaje del pitch: «trazabilidad verificable» / «a prueba de alteraciones» / «tamper-evident». Nunca «inmutable».
+- Commits: prefijo del rol (`integrador:`, `backend:`, `frontend:`, `qa-devops:`). La rama base es `main`; el remoto es privado hasta que Francisco decida publicarlo.
