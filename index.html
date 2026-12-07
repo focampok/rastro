@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es" data-i18n-title="meta.title">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Rastro — trazabilidad verificable</title>
+    <meta
+      name="description"
+      content="Rastro registra decisiones de agentes con JSON canónico, SHA-256 y firmas Ed25519, y detecta alteraciones. Todo en el navegador."
+    >
+    <script type="module" src="/src/ui/main.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main" data-i18n="common.skip">Saltar al contenido</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="./" aria-label="Rastro">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-name">Rastro</span>
+        </a>
+        <nav class="site-nav" aria-label="Principal" data-i18n-aria-label="nav.principal">
+          <a href="#demo" data-i18n="nav.ledger">Bitácora</a>
+          <a href="#how" data-i18n="nav.how">Cómo funciona</a>
+          <a href="/verifier.html" data-i18n="nav.verifier">Verificador</a>
+        </nav>
+        <button id="lang-toggle" class="lang-toggle" type="button">EN</button>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <p class="eyebrow" data-i18n="hero.eyebrow"></p>
+        <h1 data-i18n="hero.title"></h1>
+        <p class="lead" data-i18n="hero.lead"></p>
+        <div class="hero-actions">
+          <a class="button" href="#demo" data-i18n="hero.ctaChat"></a>
+          <a class="button secondary" href="/verifier.html" data-i18n="hero.ctaVerify"></a>
+        </div>
+        <ul class="badges" role="list">
+          <li data-i18n="hero.badge1"></li>
+          <li data-i18n="hero.badge2"></li>
+          <li data-i18n="hero.badge3"></li>
+        </ul>
+      </section>
+
+      <section id="demo" class="workspace" aria-label="Demostración">
+        <div class="card chat-card">
+          <div class="card-head">
+            <h2 data-i18n="chat.title"></h2>
+            <span class="tag" data-i18n="common.simulated"></span>
+          </div>
+          <p class="muted" data-i18n="chat.note"></p>
+          <div id="agent-app" class="agent-app"></div>
+          <p id="boot-status" class="status" role="status" aria-live="polite" data-i18n="chat.booting"></p>
+        </div>
+
+        <aside class="card ledger-card" id="ledger" aria-labelledby="ledger-title">
+          <div class="card-head">
+            <h2 id="ledger-title" data-i18n="ledger.title"></h2>
+            <span id="ledger-count" class="tag"></span>
+          </div>
+          <p class="muted" data-i18n="ledger.note"></p>
+
+          <div class="ledger-actions">
+            <button id="export-btn" type="button" class="button small" data-i18n="ledger.export"></button>
+            <button id="peer-btn" type="button" class="button small secondary" data-i18n="ledger.peer"></button>
+            <button id="tamper-btn" type="button" class="button small danger" data-i18n="ledger.tamper"></button>
+            <button id="restore-btn" type="button" class="button small secondary" hidden data-i18n="ledger.restore"></button>
+          </div>
+
+          <p id="ledger-status" class="status" role="status" aria-live="polite"></p>
+          <p id="tamper-banner" class="status" data-state="error" role="status" hidden data-i18n="ledger.tamperActive"></p>
+          <div id="ledger-agents" class="ledger-agents"></div>
+          <p class="fineprint" data-i18n="ledger.privateNote"></p>
+        </aside>
+      </section>
+
+      <section id="how" class="how">
+        <h2 data-i18n="how.title"></h2>
+        <ol class="steps">
+          <li>
+            <h3 data-i18n="how.step1.title"></h3>
+            <p data-i18n="how.step1.text"></p>
+          </li>
+          <li>
+            <h3 data-i18n="how.step2.title"></h3>
+            <p data-i18n="how.step2.text"></p>
+          </li>
+          <li>
+            <h3 data-i18n="how.step3.title"></h3>
+            <p data-i18n="how.step3.text"></p>
+          </li>
+          <li>
+            <h3 data-i18n="how.step4.title"></h3>
+            <p data-i18n="how.step4.text"></p>
+          </li>
+        </ol>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p data-i18n="footer.note"></p>
+      <p class="footer-links">
+        <a href="https://github.com/cognizant-ai-labs/agentic-web" rel="noopener noreferrer" target="_blank" data-i18n="footer.spec"></a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/focampok/rastro" rel="noopener noreferrer" target="_blank" data-i18n="footer.repo"></a>
+      </p>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Archivo Par (simulado) — segundo origen</title>
+    <meta
+      name="description"
+      content="Segundo origen agéntico simulado. Sirve para demostrar la carga de una red par desde Rastro."
+    >
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #f4efe6;
+        --card: #fffaf1;
+        --ink: #2b2318;
+        --muted: #6e6253;
+        --line: #ddd2bf;
+        --brown: #8a5a2b;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 28px 18px 48px;
+        background:
+          radial-gradient(900px 400px at 100% 0%, rgba(138, 90, 43, 0.12), transparent 60%),
+          var(--paper);
+        color: var(--ink);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        line-height: 1.6;
+      }
+      main { max-width: 860px; margin: 0 auto; }
+      .eyebrow {
+        margin: 0 0 8px;
+        color: var(--brown);
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+      h1 {
+        margin: 0;
+        font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+        font-size: clamp(2rem, 5vw, 3rem);
+        line-height: 1.05;
+        letter-spacing: -0.03em;
+      }
+      .lead { color: var(--muted); max-width: 640px; }
+      .card {
+        margin-top: 22px;
+        padding: 18px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        box-shadow: 0 18px 40px rgba(43, 35, 24, 0.08);
+      }
+      #agent-app {
+        min-height: 480px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      #partner-status { margin: 12px 0 0; color: var(--muted); font-size: 0.84rem; }
+      a { color: var(--brown); }
+    </style>
+    <script type="module" src="/main.js"></script>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">Segundo origen · red par</p>
+      <h1>Archivo Par (simulado)</h1>
+      <p class="lead">
+        Este es un segundo origen agéntico independiente. Publica su propio
+        <code>agent-manifest.json</code>, su red resuelta y su copia intacta del runtime.
+        Rastro puede cargar esta red para demostrar que la interacción queda registrada en
+        su bitácora. Todos los datos son simulados.
+      </p>
+      <div class="card">
+        <div id="agent-app"></div>
+        <p id="partner-status">Cargando la red simulada…</p>
+      </div>
+      <p><a href="http://localhost:5173/">Volver a Rastro</a></p>
+    </main>
+  </body>
+</html>

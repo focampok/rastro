@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es" data-i18n-title="meta.title">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Verificador — Rastro</title>
+    <meta
+      name="description"
+      content="Verifica una bitácora rastro-log-v1: JSON canónico, cadena, firmas Ed25519 y detección de reescrituras."
+    >
+    <script type="module" src="/src/ui/verifier.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main" data-i18n="common.skip">Saltar al contenido</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="./" aria-label="Rastro">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-name">Rastro</span>
+        </a>
+        <nav class="site-nav" aria-label="Principal" data-i18n-aria-label="nav.principal">
+          <a href="/" data-i18n="verifier.back">Volver a Rastro</a>
+          <a href="/#how" data-i18n="nav.how">Cómo funciona</a>
+        </nav>
+        <button id="lang-toggle" class="lang-toggle" type="button">EN</button>
+      </div>
+    </header>
+
+    <main id="main" class="verifier-main">
+      <section class="verifier-intro">
+        <p class="eyebrow">rastro-log-v1</p>
+        <h1 data-i18n="verifier.title"></h1>
+        <p class="lead" data-i18n="verifier.lead"></p>
+      </section>
+
+      <div class="verifier-grid">
+        <section class="card verifier-card">
+          <label class="field-label" for="log-input" data-i18n="verifier.inputLabel"></label>
+          <textarea
+            id="log-input"
+            class="log-input"
+            spellcheck="false"
+            autocomplete="off"
+            data-i18n-placeholder="verifier.inputLabel"
+          ></textarea>
+
+          <div class="file-row">
+            <label class="button small secondary file-button" for="log-file" data-i18n="verifier.file"></label>
+            <input id="log-file" type="file" accept="application/json,.json" class="visually-hidden">
+            <span id="file-status" class="status" role="status" aria-live="polite"></span>
+          </div>
+
+          <div class="ledger-actions">
+            <button id="verify-btn" type="button" class="button" data-i18n="verifier.verify"></button>
+            <button id="clear-btn" type="button" class="button small secondary" data-i18n="verifier.clear"></button>
+          </div>
+
+          <h2 class="result-title" data-i18n="verifier.result"></h2>
+          <div id="verify-result" class="verify-result" role="status" aria-live="polite">
+            <p class="muted" data-i18n="verifier.empty"></p>
+          </div>
+        </section>
+
+        <aside class="card seen-card">
+          <div class="card-head">
+            <h2 data-i18n="verifier.lastSeen"></h2>
+            <button id="reset-seen-btn" type="button" class="button small secondary" data-i18n="verifier.reset"></button>
+          </div>
+          <div id="last-seen" class="last-seen"></div>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <p data-i18n="footer.note"></p>
+      <p class="footer-links">
+        <a href="https://github.com/cognizant-ai-labs/agentic-web" rel="noopener noreferrer" target="_blank" data-i18n="footer.spec"></a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/focampok/rastro" rel="noopener noreferrer" target="_blank" data-i18n="footer.repo"></a>
+      </p>
+    </footer>
+  </body>
+</html>
