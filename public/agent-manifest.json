@@ -1,0 +1,50 @@
+{
+  "brand": "Rastro",
+  "networks": [
+    {
+      "name": "rastro",
+      "front_man": "rastro_desk",
+      "hocon": "./rastro.network.json",
+      "description": "Explica cómo Rastro registra decisiones de agentes con trazabilidad verificable y a prueba de alteraciones.",
+      "tags": ["agentified-website", "tamper-evident", "audit"],
+      "sample_queries": [
+        "¿Qué es una bitácora a prueba de alteraciones?",
+        "¿Cómo se registra una decisión y con qué permiso?",
+        "¿Qué pasa si alguien altera una entrada?",
+        "¿Qué datos guarda una entrada y cuáles nunca guarda?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "browser://mock",
+    "mock": true,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": ["http://localhost:5174"],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Solo la red del par local en http://localhost:5174."
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": true,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "theme": {
+    "primary": "#0f5c4a"
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": ["get_ledger_state"]
+  },
+  "x-rastro": {
+    "bitacora": true,
+    "format": "rastro-log-v1"
+  }
+}

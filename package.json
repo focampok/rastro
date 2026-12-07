@@ -1,0 +1,22 @@
+{
+  "name": "rastro",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Rastro — trazabilidad verificable y control de permisos para la web agéntica.",
+  "scripts": {
+    "dev": "vite",
+    "dev:partner": "vite --config partner/vite.config.js",
+    "build": "vite build",
+    "build:partner": "vite build --config partner/vite.config.js",
+    "preview": "vite preview",
+    "preview:partner": "vite preview --config partner/vite.config.js",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

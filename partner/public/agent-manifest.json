@@ -1,0 +1,38 @@
+{
+  "brand": "Archivo Par (simulado)",
+  "networks": [
+    {
+      "name": "partner_archive",
+      "front_man": "partner_desk",
+      "hocon": "./partner.network.json",
+      "description": "Archivo simulado de un segundo origen. Sirve para demostrar la carga de una red par desde Rastro.",
+      "tags": ["agentified-website", "simulated", "partner"],
+      "sample_queries": [
+        "¿Qué contiene el archivo simulado?",
+        "¿Cómo se consulta una ficha del archivo?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "browser://mock",
+    "mock": true,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": ["http://localhost:5173"],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Solo la red local de Rastro en http://localhost:5173."
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": true,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "theme": {
+    "primary": "#8a5a2b"
+  }
+}

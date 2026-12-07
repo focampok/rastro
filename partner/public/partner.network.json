@@ -1,0 +1,57 @@
+{
+  "metadata": {
+    "description": "Archivo Par (simulado): un segundo origen agéntico con datos de demostración. Rastro puede cargar esta red para mostrar que la interacción queda registrada en su bitácora.",
+    "sample_queries": [
+      "¿Qué contiene el archivo simulado?",
+      "¿Cómo se consulta una ficha del archivo?"
+    ]
+  },
+  "llm_config": {
+    "model_name": "mock-1"
+  },
+  "max_steps": 6,
+  "commondefs": {
+    "replacement_strings": {
+      "site_name": "Archivo Par (simulado)",
+      "grounding_rules": "Facts come only from this conversation and from the network's instructions.\nEvery record described here is simulated demonstration data. Say so when you describe it.\nNever invent real people, real documents, real dates or real archive records.\nNever ask for passwords, API keys or payment card details.\nAnswer in the visitor's language (Spanish or English).\n"
+    }
+  },
+  "tools": [
+    {
+      "name": "partner_desk",
+      "function": {
+        "description": "Answers questions about the simulated partner archive and delegates detail questions to its archivist.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string",
+              "description": "The request in plain language."
+            }
+          },
+          "required": ["request"]
+        }
+      },
+      "instructions": "You are the assistant on the {site_name} website. This is a simulated second origin used to demonstrate peer-network loading.\n{grounding_rules}\nHow to work:\n- For questions about how a simulated archive record is described, delegate to partner_archivist. Give it the full question; it cannot see this chat.\n- Be brief and clearly label the archive as simulated.\n",
+      "tools": ["partner_archivist"]
+    },
+    {
+      "name": "partner_archivist",
+      "function": {
+        "description": "Describes the fields of a simulated archive record.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string",
+              "description": "The question from the front agent."
+            }
+          },
+          "required": ["request"]
+        }
+      },
+      "instructions": "You help the {site_name} assistant describe a simulated archive record. Your answer goes to partner_desk, not directly to the visitor.\n{grounding_rules}\nHow to work:\n- A simulated record has: id, title, date, collection and a short note.\n- Return short plain text. Do not invent a real record; say the archive is simulated.\n",
+      "tools": []
+    }
+  ]
+}
