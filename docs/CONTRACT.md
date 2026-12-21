@@ -14,21 +14,24 @@
 | Operación | Entrada | Salida | Errores posibles |
 |---|---|---|---|
 | Runtime → registrador | Eventos `CustomEvent("event")` del `TraceBus` (`detail` con `phase`, `kind`, `seq`, `wall`, `origin`, `peerOrigin`, `agent`, `tool`, `parent`, `id`, …) | Entrada firmada en IndexedDB | `no-ed25519`, `no-network`, `no-agents`, `append-failed` |
-| Sitio → acción | `registerActions(actions)`; `actions.register(definición)` | Acción `get_ledger_state` | El runtime rechaza definiciones inválidas; la acción devuelve `{ok:false, reason}` si el ledger no está listo |
-| Núcleo → export | `exportLedger()` | Documento `rastro-log-v1` | Error de IndexedDB |
-| Verificador | `verifyLog(log, lastSeen)` | `{ok, agents, firstBreak, headUpdates}` | `format`, `agent`, `entry`, `head`, `rewrite` |
-| Hooks (prompt 2) | `wrapExecute(execute, context)`, `onPeerInteraction(event)` | Hoy: no-op | — |
+| Sitio → acción | `registerActions(actions)`; cada `execute` pasa por `guard.wrapExecute` antes de `actions.register` | Acciones locales y, en el puente, `rastro_witness` | Deniego: `{ok:false, blocked:true, rule, reason}`. El runtime rechaza definiciones inválidas |
+| Motor → guardia | `engine.actions.execute(plan, confirm, invocationId)` envuelto tras `boot()` | Recibos de upstream, o `{action, status:"blocked"\|"not_started", rule, reason}` | Si `execute` no es función o el plan no es un arreglo: guardia inactiva, sin ejecutar |
+| Núcleo → export | `exportLedger()` | Documento `rastro-log-v1` más `witness` | Error de IndexedDB |
+| Verificador | `verifyDocuments(documents, {lastSeen, anchors})` | `{ok, logs, receipts, firstBreak, coverage, anchors}` | `format`, `agent`, `entry`, `head`, `rewrite`, `witness`, `receipt` |
+| Testigo | Acción puente `rastro_witness` con `{receipt}` (string, máx. 8192) | `{receipt}` (string de `rastro-receipt-v1`) | `receipt-size`, `receipt-format`, `receipt-invalid`, `caller-mismatch`, `counterparty-mismatch`, `replay` |
 
-### Hooks del prompt 2
+### Guardia y testigos
 
-- `wrapExecute` se aplica a cada `execute` antes de `actions.register(...)` en
-  `public/site-actions.js`. En el prompt 2 consultará peer-policy + política local,
-  bloqueará acciones no permitidas y registrará el intento denegado.
-- `onPeerInteraction` se invoca desde el registrador al observar `remote_fetch` y
-  `consent`. En el prompt 2 intercambiará recibos firmados entre orígenes.
-- Hay dos copias de los hooks: `src/rastro/hooks.js` (código empaquetado) y
-  `public/rastro-hooks.js` (la que carga `site-actions.js` por URL). Deben mantenerse
-  sincronizadas.
+- Una sola copia del núcleo: `public/rastro-core/` (ESM plano). El origen par recibe una
+  copia generada y no versionada en `partner/public/rastro-core/` (`npm run sync:core`).
+- `decide(request, {manifest, policy})` no hace E/S. `request` lleva `action`, `effect`,
+  `availability`, `layer` (`site-module` \| `engine`), `direction` (`local` \| `inbound` \|
+  `outbound`), `targetOrigin`, `callerOrigin`, `agent` y `args`.
+- La política pública es `public/rastro-policy.json` (y la del par). `default: "deny"`;
+  un deny gana; sin política, deny-all. No se consulta `runtimeAllowedPeers`.
+- El intercambio de recibos es la acción `rastro_witness` (`effect: "write"`,
+  `availability: "bridge"`). Rastro la llama hacia el par y el par puede llamarla hacia
+  Rastro. El clic usa `engine.actions.prepare` + `execute`.
 
 ## 2. Modelo de datos
 
@@ -55,26 +58,46 @@
   "exportedAt": "<ISO-8601>",
   "agents": [
     { "did": "did:key:z...", "publicKey": "<hex 32 bytes>", "head": "<sha-256>", "entries": [] }
-  ]
+  ],
+  "witness": { "format": "rastro-receipt-v1", "issued": [], "held": [] }
 }
 ```
 
+`witness` es aditivo. Si hubo un `remote_call` y no hay recibos, incluye `none: true`.
+
+### Recibo `rastro-receipt-v1`
+
+JSON canónico RFC 8785. `id` = SHA-256 del payload. `signature` = Ed25519 hex sobre el
+payload sin `signature`.
+
+`format`, `issuer` (`did`, `agent`, `origin`), `counterparty` (`origin`, `did?`),
+`interaction` (`hash`, `at`, `network`, `direction`), `head` (`seq`, `hash`),
+`seenHead?` (`did`, `seq`, `hash`), `nonce`, `issuedAt`, `signature`.
+
+`interaction.hash` es el SHA-256 del canónico de la interacción ya redactada
+(`peerOrigin`, `network`, hash de `requestPayload`, hash de `responsePreview`).
+
 ### IndexedDB
 
-- `rastro-ledger` → `agents` (`id`, `did`, `publicKeyHex`, `publicKeyRaw`, `privateKey`,
-  `seq`, `head`), `entries` (clave `did|seq`), `meta` (respaldo de la demo de alteración).
-- `rastro-verifier` → `heads` (`did`, `head`, `seq`, `seenAt`).
-- La llave privada (`CryptoKey`) vive solo en `agents` y nunca se exporta.
+- `rastro-ledger` versión 3 → `agents` (`id`, `did`, `publicKeyHex`, `publicKeyRaw`,
+  `privateKey` no extraíble, `seq`, `head`), `entries` (clave `did|seq`, alta con `add`),
+  `witness` (recibos emitidos y guardados), `meta` (respaldos de demo, nonces).
+- `rastro-verifier` → `heads` (`did`, `head`, `seq`, `seenAt`) y anclas de recibos.
+- Una identidad de demostración cuya llave privada siga siendo extraíble se regenera y
+  su cadena anterior se descarta.
+- El append se serializa con Web Locks (`rastro-<did>`), relee el head dentro del lock
+  y usa `add`.
 
 ## 3. Identidad y autorización
 
-- Identidad: Ed25519 generado con WebCrypto, codificado como `did:key` (multibase `z` +
-  multicodec `0xed01` + 32 bytes).
-- La llave privada no sale de IndexedDB.
-- Las acciones del sitio son `availability: "local-only"`; el bridge no comparte acciones.
-- `peer_policy.mode: "closed"` y `allowed_peers` limita la red par a
-  `http://localhost:5174`.
-- El prompt 2 añadirá el guardia de permisos; hoy `wrapExecute` devuelve la función intacta.
+- Identidad: Ed25519 generado con WebCrypto `extractable: false`, codificado como
+  `did:key` (multibase `z` + multicodec `0xed01` + 32 bytes). La pública se exporta con
+  `exportKey("raw")`. La privada no se exporta.
+- `peer_policy.mode: "closed"`. Rastro admite `http://localhost:5174`; el par admite
+  `http://localhost:5173`.
+- La guardia ignora orígenes que el runtime añada después de que el visitante elija un
+  enlace. Un origen tiene que estar en `allowed_peers` del manifiesto publicado, o el
+  modo `open` tiene que dejarlo fuera de `deny_origins` / `denied_origins`.
 
 ## 4. Formato de errores y convenciones
 
@@ -111,3 +134,4 @@ No hay secretos versionados. No hay `.env` obligatorio.
 | Fecha | Cambio | Solicitado por |
 |---|---|---|
 | 2026-12-07 | Contrato inicial del hito 1: `rastro-log-v1`, hooks, IndexedDB, export y verificación | Integrador |
+| 2026-12-21 | Hito 2: núcleo único, llave no extraíble, `rastro-receipt-v1`, guardia en dos capas, `remote_call` | Integrador |

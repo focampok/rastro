@@ -9,7 +9,7 @@
 
 | Rol | Rutas que posee | Rutas que NO debe tocar |
 |---|---|---|
-| Sesión única (hito 1) | `src/rastro/`, `src/ui/`, `public/` (excepto `public/runtime/`), `partner/`, `tests/`, `index.html`, `verifier.html`, `package.json`, `package-lock.json`, `vite.config.js`, `partner/vite.config.js` | `docs/`, `AGENTS.md`, `public/runtime/` |
+| Sesión única (hitos 1 y 2) | `public/rastro-core/`, `src/ui/`, `public/` (excepto `public/runtime/`), `partner/` (excepto `partner/public/runtime/` y la copia generada `partner/public/rastro-core/`), `tests/`, `scripts/e2e/`, `index.html`, `verifier.html`, `package.json`, `package-lock.json`, `vite.config.js`, `partner/vite.config.js` | `public/runtime/`, `partner/public/runtime/` |
 | integrador | `docs/CONTRACT.md`, `docs/OWNERSHIP.md`, `docs/ANALISIS_SEGREGACION.md`, `docs/reports/`, `AGENTS.md`, `README.md`, `LICENSE` | código de producto |
 | frontend (P1, si se activa) | `src/ui/`, `index.html`, `verifier.html`, estilos | núcleo `src/rastro/`, runtime |
 | backend (P1, si se activa) | `src/rastro/` (canonical, id, chain, store, logger, export, verify) | UI, runtime, manifiestos sin pacto |
