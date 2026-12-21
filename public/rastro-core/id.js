@@ -2,7 +2,9 @@
 //
 // did:key layout for Ed25519:
 //   "did:key:z" + base58btc(0xed 0x01 || 32-byte public key)
-// The private key never leaves IndexedDB and is never exported.
+//
+// The private key is generated non-extractable: it can sign, but no script can
+// export its bytes. It never leaves IndexedDB.
 
 const BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const BASE58_MAP = new Map([...BASE58].map((character, index) => [character, index]));
@@ -145,14 +147,14 @@ export function parsePublicKey(value) {
 }
 
 /**
- * Generate an Ed25519 key pair and its did:key identity.
+ * Generate a non-extractable Ed25519 key pair and its did:key identity.
  *
  * @returns {Promise<{did: string, publicKeyHex: string, publicKeyRaw: Uint8Array, privateKey: CryptoKey}>}
  */
 export async function generateIdentity() {
   const keyPair = await globalThis.crypto.subtle.generateKey(
     { name: "Ed25519" },
-    true,
+    false,
     ["sign", "verify"],
   );
   const publicKeyRaw = new Uint8Array(
@@ -194,6 +196,29 @@ export async function verifyBytes(rawPublicKey, signature, bytes) {
     ["verify"],
   );
   return globalThis.crypto.subtle.verify({ name: "Ed25519" }, key, signature, bytes);
+}
+
+/**
+ * Import a raw Ed25519 seed as a non-extractable private key (PKCS#8 wrapper).
+ * Used by known-answer tests; the browser never sees a seed.
+ *
+ * @param {string} seedHex 32-byte seed as hex.
+ * @returns {Promise<CryptoKey>} Private key.
+ */
+export async function privateKeyFromSeed(seedHex) {
+  const seed = fromHex(seedHex);
+  if (seed.length !== 32) throw new Error("seed: expected 32 bytes");
+  const prefix = fromHex("302e020100300506032b657004220420");
+  const pkcs8 = new Uint8Array(prefix.length + seed.length);
+  pkcs8.set(prefix, 0);
+  pkcs8.set(seed, prefix.length);
+  return globalThis.crypto.subtle.importKey(
+    "pkcs8",
+    pkcs8,
+    { name: "Ed25519" },
+    false,
+    ["sign"],
+  );
 }
 
 /**

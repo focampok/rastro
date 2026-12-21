@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalize } from "../src/rastro/canonical.js";
+import { canonicalize } from "../public/rastro-core/canonical.js";
 
 describe("RFC 8785 canonical JSON", () => {
   it("matches the RFC 8785 section 3.2.3 example", () => {
@@ -13,13 +13,63 @@ describe("RFC 8785 canonical JSON", () => {
     expect(canonicalize(input)).toBe(expected);
   });
 
-  it("sorts object keys recursively by UTF-16 code units", () => {
-    expect(canonicalize({ b: 1, a: { d: 2, c: 3 } })).toBe('{"a":{"c":3,"d":2},"b":1}');
-    expect(canonicalize({ "€": 1, a: 2, A: 3 })).toBe('{"A":3,"a":2,"€":1}');
+  it("sorts property names by UTF-16 code units (RFC 8785 §3.2.3)", () => {
+    const input = {
+      "€": "Euro Sign",
+      "\r": "Carriage Return",
+      "\ufb33": "Hebrew Letter Dalet With Dagesh",
+      "1": "One",
+      "\ud83d\ude00": "Emoji: Grinning Face",
+      "\u0080": "Control",
+      "ö": "Latin Small Letter O With Diaeresis",
+    };
+    // JSON.parse reorders integer-like keys ("1") in the resulting object, so
+    // inspect the canonical text itself instead of Object.keys().
+    const canonical = canonicalize(input);
+    const expectedValues = [
+      "Carriage Return",
+      "One",
+      "Control",
+      "Latin Small Letter O With Diaeresis",
+      "Euro Sign",
+      "Emoji: Grinning Face",
+      "Hebrew Letter Dalet With Dagesh",
+    ];
+    const positions = expectedValues.map((value) => canonical.indexOf(value));
+    expect(
+      positions.every(
+        (position, index) => position >= 0 && (index === 0 || position > positions[index - 1]),
+      ),
+    ).toBe(true);
+    expect(canonical.startsWith('{"\\r":"Carriage Return","1":"One"')).toBe(true);
   });
 
-  it("serializes -0 as 0 and rejects non-finite numbers", () => {
-    expect(canonicalize({ n: -0 })).toBe('{"n":0}');
+  it("matches the Appendix B number samples it can represent", () => {
+    const cases = [
+      [0, "0"],
+      [-0, "0"],
+      [Number.MIN_VALUE, "5e-324"],
+      [-Number.MIN_VALUE, "-5e-324"],
+      [Number.MAX_VALUE, "1.7976931348623157e+308"],
+      [-Number.MAX_VALUE, "-1.7976931348623157e+308"],
+      [9007199254740992, "9007199254740992"],
+      [-9007199254740992, "-9007199254740992"],
+      [2 ** 68, "295147905179352830000"],
+      [9.999999999999997e22, "9.999999999999997e+22"],
+      [1e23, "1e+23"],
+      [1.0000000000000001e23, "1.0000000000000001e+23"],
+      [9.999999999999997e-7, "9.999999999999997e-7"],
+      [0.000001, "0.000001"],
+      [333333333.3333332, "333333333.3333332"],
+      [333333333.33333325, "333333333.33333325"],
+      [1424953923781206.25, "1424953923781206.2"],
+    ];
+    for (const [value, expected] of cases) {
+      expect(canonicalize(value), String(value)).toBe(expected);
+    }
+  });
+
+  it("rejects non-finite numbers", () => {
     expect(() => canonicalize({ n: Number.NaN })).toThrow(/non-finite/);
     expect(() => canonicalize({ n: Number.POSITIVE_INFINITY })).toThrow(/non-finite/);
   });

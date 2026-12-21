@@ -37,6 +37,7 @@
       <div class="verifier-grid">
         <section class="card verifier-card">
           <label class="field-label" for="log-input" data-i18n="verifier.inputLabel"></label>
+          <p class="muted" data-i18n="verifier.multiHint"></p>
           <textarea
             id="log-input"
             class="log-input"
@@ -47,9 +48,10 @@
 
           <div class="file-row">
             <label class="button small secondary file-button" for="log-file" data-i18n="verifier.file"></label>
-            <input id="log-file" type="file" accept="application/json,.json" class="visually-hidden">
+            <input id="log-file" type="file" accept="application/json,.json" class="visually-hidden" multiple>
             <span id="file-status" class="status" role="status" aria-live="polite"></span>
           </div>
+          <div id="file-list" class="file-list"></div>
 
           <div class="ledger-actions">
             <button id="verify-btn" type="button" class="button" data-i18n="verifier.verify"></button>
@@ -68,6 +70,9 @@
             <button id="reset-seen-btn" type="button" class="button small secondary" data-i18n="verifier.reset"></button>
           </div>
           <div id="last-seen" class="last-seen"></div>
+
+          <h2 class="coverage-title" data-i18n="verifier.coverage"></h2>
+          <div id="coverage" class="coverage"></div>
         </aside>
       </div>
     </main>

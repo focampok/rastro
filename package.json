@@ -6,12 +6,18 @@
   "license": "Apache-2.0",
   "description": "Rastro — trazabilidad verificable y control de permisos para la web agéntica.",
   "scripts": {
+    "sync:core": "node scripts/sync-core.mjs",
     "dev": "vite",
+    "predev:partner": "npm run sync:core",
     "dev:partner": "vite --config partner/vite.config.js",
     "build": "vite build",
+    "prebuild:partner": "npm run sync:core",
     "build:partner": "vite build --config partner/vite.config.js",
     "preview": "vite preview",
+    "prepreview:partner": "npm run sync:core",
     "preview:partner": "vite preview --config partner/vite.config.js",
+    "e2e": "node scripts/e2e/run.mjs",
+    "pretest": "npm run sync:core",
     "test": "vitest run",
     "test:watch": "vitest"
   },

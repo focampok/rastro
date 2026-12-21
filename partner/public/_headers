@@ -2,3 +2,4 @@
 /*
   Access-Control-Allow-Origin: *
   X-Content-Type-Options: nosniff
+  Content-Security-Policy: require-trusted-types-for 'script'; trusted-types agentify-website

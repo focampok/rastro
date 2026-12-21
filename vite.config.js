@@ -4,6 +4,7 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
+  "Content-Security-Policy": "require-trusted-types-for 'script'; trusted-types agentify-website",
 };
 
 export default defineConfig({

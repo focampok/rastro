@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "rastro",
+      "front_man": "rastro_desk",
+      "aliases": [
+        "rastro",
+        "rastro_desk"
+      ],
+      "url": "rastro"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "network": "rastro",
+  "default": "deny",
+  "rules": [
+    {
+      "id": "allow-get-ledger-state",
+      "action": "get_ledger_state",
+      "effects": ["read"],
+      "peers": ["local"],
+      "from": "local",
+      "allow": true,
+      "reason": "public ledger summary on the local page"
+    },
+    {
+      "id": "allow-simulate-archive",
+      "action": "simulate_archive_request",
+      "effects": ["write"],
+      "peers": ["local"],
+      "from": "local",
+      "allow": true,
+      "reason": "simulated local write for the guard demo"
+    },
+    {
+      "id": "allow-lookup-record",
+      "action": "lookup_record",
+      "effects": ["read"],
+      "peers": ["http://localhost:5174"],
+      "from": "outbound",
+      "allow": true,
+      "reason": "simulated read from the partner archive"
+    },
+    {
+      "id": "allow-witness-outbound",
+      "action": "rastro_witness",
+      "effects": ["write"],
+      "peers": ["http://localhost:5174"],
+      "from": "outbound",
+      "allow": true,
+      "reason": "signed receipt exchange with the partner"
+    },
+    {
+      "id": "allow-witness-inbound",
+      "action": "rastro_witness",
+      "effects": ["write"],
+      "peers": ["http://localhost:5174"],
+      "from": "inbound",
+      "allow": true,
+      "reason": "the partner may anchor a signed receipt on this origin"
+    },
+    {
+      "id": "deny-partner-writes",
+      "action": "*",
+      "effects": ["write", "irreversible"],
+      "peers": ["http://localhost:5174"],
+      "from": "outbound",
+      "allow": false,
+      "except": ["rastro_witness"],
+      "reason": "Rastro never writes to a partner origin; only the witness protocol is allowed"
+    },
+    {
+      "id": "deny-purge",
+      "action": "simulate_purge_ledger",
+      "effects": ["irreversible"],
+      "peers": ["*"],
+      "from": "*",
+      "allow": false,
+      "reason": "the purge action is simulated and is always denied"
+    }
+  ]
+}

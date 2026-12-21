@@ -72,8 +72,45 @@
           <p id="ledger-status" class="status" role="status" aria-live="polite"></p>
           <p id="tamper-banner" class="status" data-state="error" role="status" hidden data-i18n="ledger.tamperActive"></p>
           <div id="ledger-agents" class="ledger-agents"></div>
+          <p class="scroll-hint" data-i18n="ledger.scrollHint"></p>
           <p class="fineprint" data-i18n="ledger.privateNote"></p>
         </aside>
+      </section>
+
+      <section class="trust-grid" aria-label="Testigos y permisos">
+        <article id="witness" class="card">
+          <div class="card-head">
+            <h2 data-i18n="witness.title"></h2>
+            <span class="tag" data-i18n="common.simulated"></span>
+          </div>
+          <p class="muted" data-i18n="witness.note"></p>
+          <div class="ledger-actions">
+            <button id="witness-btn" class="button small" type="button" hidden></button>
+            <button id="rewrite-btn" class="button small danger" type="button" data-i18n="witness.rewrite"></button>
+            <button id="restore-rewrite-btn" class="button small secondary" type="button" hidden data-i18n="witness.restoreRewrite"></button>
+          </div>
+          <p id="witness-status" class="status" role="status" aria-live="polite" data-i18n="witness.waiting"></p>
+          <p id="witness-coverage" class="fineprint"></p>
+          <p id="witness-receipts" class="fineprint"></p>
+        </article>
+
+        <article id="guard" class="card">
+          <div class="card-head">
+            <h2 data-i18n="guard.title"></h2>
+            <span id="guard-badge" class="tag"></span>
+          </div>
+          <p class="muted" data-i18n="guard.note"></p>
+          <p id="guard-status" class="status" role="status" aria-live="polite" data-i18n="guard.loading"></p>
+          <div class="ledger-actions">
+            <button id="guard-read" class="button small secondary" type="button" data-i18n="guard.testRead"></button>
+            <button id="guard-write" class="button small secondary" type="button" data-i18n="guard.testWrite"></button>
+            <button id="guard-partner" class="button small danger" type="button" data-i18n="guard.testPartnerWrite"></button>
+            <button id="guard-purge" class="button small danger" type="button" data-i18n="guard.testPurge"></button>
+          </div>
+          <p id="guard-result" class="status" role="status" aria-live="polite"></p>
+          <h3 class="subhead" data-i18n="guard.last"></h3>
+          <div id="guard-decisions" class="guard-decisions"></div>
+        </article>
       </section>
 
       <section id="how" class="how">

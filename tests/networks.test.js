@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseHocon } from "../public/runtime/hocon.js";
 import { AgentNetwork, validateNetwork } from "../public/runtime/kernel.js";
@@ -44,6 +44,9 @@ function listFiles(directory, prefix = "") {
 describe("Rastro conformance assets", () => {
   const manifest = readJson("public/agent-manifest.json");
   const { config, network, validation } = loadNetwork(manifest, "public/rastro.network.json");
+  const policy = readJson("public/rastro-policy.json");
+  const partnerManifest = readJson("partner/public/agent-manifest.json");
+  const partnerPolicy = readJson("partner/public/rastro-policy.json");
 
   it("publishes one resolved network with the required fields", () => {
     expect(manifest.networks).toHaveLength(1);
@@ -70,11 +73,14 @@ describe("Rastro conformance assets", () => {
     expect(keys).not.toContain("key");
   });
 
-  it("publishes the ledger read action", () => {
+  it("publishes the ledger read action and the guard-wrapped module", () => {
     expect(manifest.actions.version).toBe(1);
     expect(manifest.actions.module).toBe("./site-actions.js");
     expect(manifest.actions.agentTools).toContain("get_ledger_state");
     expect(manifest.actions.bridge).toBe("./bridge/action-bridge.html");
+    expect(read("public/site-actions.js")).toContain("createGuardFromUrls");
+    expect(read("public/site-actions.js")).toContain("simulate_archive_request");
+    expect(read("public/site-actions.js")).toContain("simulate_purge_ledger");
   });
 
   it("validates the resolved Rastro network", () => {
@@ -88,8 +94,36 @@ describe("Rastro conformance assets", () => {
   it("lists the partner network and the clerk as tools of the front agent", () => {
     const front = config.tools.find((agent) => agent.name === "rastro_desk");
     expect(front.tools).toContain("rastro_clerk");
+    expect(front.tools).toContain("website_get_ledger_state");
     expect(front.tools).toContain("http://localhost:5174/partner_archive");
     expect(config.link_labels["http://localhost:5174/partner_archive"]).toBeTruthy();
+  });
+
+  it("publishes a deny-by-default policy with the demo rules", () => {
+    expect(policy.version).toBe(1);
+    expect(policy.network).toBe("rastro");
+    expect(policy.default).toBe("deny");
+    const ids = policy.rules.map((rule) => rule.id);
+    expect(ids).toContain("deny-partner-writes");
+    expect(ids).toContain("deny-purge");
+    expect(ids).toContain("allow-witness-outbound");
+    expect(ids).toContain("allow-witness-inbound");
+    expect(ids).toContain("allow-simulate-archive");
+    expect(partnerPolicy.default).toBe("deny");
+    expect(partnerPolicy.rules.map((rule) => rule.id)).toContain("allow-witness-inbound");
+    expect(partnerPolicy.rules.map((rule) => rule.id)).toContain("deny-inbound-writes");
+  });
+
+  it("gives the partner origin a bridge for the witness action", () => {
+    expect(partnerManifest.actions.version).toBe(1);
+    expect(partnerManifest.actions.bridge).toBe("./bridge/action-bridge.html");
+    expect(read("partner/public/bridge/bridge-actions.js")).toContain("rastro_witness");
+    expect(read("public/bridge/bridge-actions.js")).toContain("rastro_witness");
+    expect(read("public/bridge/bridge-actions.js")).toContain("receiveWitness");
+    expect(read("partner/public/bridge/bridge-actions.js")).toContain("receiveWitness");
+    expect(
+      statSync(new URL("partner/public/bridge/action-bridge.html", root)).isFile(),
+    ).toBe(true);
   });
 });
 
@@ -116,7 +150,30 @@ describe("partner origin conformance assets", () => {
   });
 });
 
-describe("vendored runtime and static assets", () => {
+describe("single core, vendored runtime and static assets", () => {
+  it("keeps one tracked core and no duplicate hooks", () => {
+    for (const file of [
+      "canonical.js",
+      "id.js",
+      "chain.js",
+      "store.js",
+      "store-memory.js",
+      "logger.js",
+      "redact.js",
+      "receipts.js",
+      "witness.js",
+      "verify.js",
+      "guard.js",
+      "export.js",
+      "index.js",
+    ]) {
+      expect(statSync(new URL(`public/rastro-core/${file}`, root)).isFile(), file).toBe(true);
+    }
+    expect(existsSync(new URL("src/rastro/hooks.js", root))).toBe(false);
+    expect(existsSync(new URL("public/rastro-hooks.js", root))).toBe(false);
+    expect(existsSync(new URL("partner/public/rastro-core", root))).toBe(true);
+  });
+
   it("keeps both runtime copies identical and licensed", () => {
     const source = "public/runtime";
     const partner = "partner/public/runtime";
@@ -127,12 +184,10 @@ describe("vendored runtime and static assets", () => {
     expect(read(`${source}/README.md`)).toContain("nsdeploy");
   });
 
-  it("ships the bridge template and the action hooks", () => {
+  it("ships the action bridge and the generated partner core copy", () => {
     expect(statSync(new URL("public/bridge/action-bridge.html", root)).isFile()).toBe(true);
-    expect(read("public/site-actions.js")).toContain("wrapExecute");
-    expect(read("public/rastro-hooks.js")).toContain("wrapExecute");
-    expect(read("public/rastro-hooks.js")).toContain("onPeerInteraction");
-    expect(read("src/rastro/hooks.js")).toContain("onPeerInteraction");
+    expect(read("public/bridge/agent-manifest.json")).toContain("rastro");
+    expect(read("partner/public/rastro-core/index.js")).toContain("receipts.js");
   });
 
   it("enables CORS on the public artifacts", () => {

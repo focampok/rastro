@@ -6,6 +6,9 @@ dist/
 dist-partner/
 coverage/
 
+# Copia generada del núcleo para el origen par (npm run sync:core)
+partner/public/rastro-core/
+
 # Entorno local (nunca versionar secretos)
 .env
 .env.*

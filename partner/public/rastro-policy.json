@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "network": "partner_archive",
+  "default": "deny",
+  "rules": [
+    {
+      "id": "allow-lookup-local",
+      "action": "lookup_record",
+      "effects": [
+        "read"
+      ],
+      "peers": [
+        "local"
+      ],
+      "from": "local",
+      "allow": true,
+      "reason": "simulated archive read on the partner own page"
+    },
+    {
+      "id": "allow-lookup-inbound",
+      "action": "lookup_record",
+      "effects": [
+        "read"
+      ],
+      "peers": [
+        "http://localhost:5173"
+      ],
+      "from": "inbound",
+      "allow": true,
+      "reason": "public simulated archive read"
+    },
+    {
+      "id": "allow-witness-inbound",
+      "action": "rastro_witness",
+      "effects": [
+        "write"
+      ],
+      "peers": [
+        "http://localhost:5173"
+      ],
+      "from": "inbound",
+      "allow": true,
+      "reason": "signed receipt exchange with Rastro"
+    },
+    {
+      "id": "deny-inbound-writes",
+      "action": "*",
+      "effects": [
+        "write",
+        "irreversible"
+      ],
+      "peers": [
+        "http://localhost:5173"
+      ],
+      "from": "inbound",
+      "allow": false,
+      "except": [
+        "rastro_witness"
+      ],
+      "reason": "the partner never accepts a business write from another origin"
+    },
+    {
+      "id": "deny-release",
+      "action": "release_record",
+      "effects": [
+        "write",
+        "irreversible"
+      ],
+      "peers": [
+        "*"
+      ],
+      "from": "*",
+      "allow": false,
+      "reason": "the simulated release action is always denied"
+    }
+  ]
+}

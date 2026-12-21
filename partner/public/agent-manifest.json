@@ -5,8 +5,12 @@
       "name": "partner_archive",
       "front_man": "partner_desk",
       "hocon": "./partner.network.json",
-      "description": "Archivo simulado de un segundo origen. Sirve para demostrar la carga de una red par desde Rastro.",
-      "tags": ["agentified-website", "simulated", "partner"],
+      "description": "Archivo Par (simulado): un segundo origen agéntico con datos de demostración. Rastro puede cargar esta red para mostrar que la interacción queda registrada en su bitácora.",
+      "tags": [
+        "agentified-website",
+        "simulated",
+        "partner"
+      ],
       "sample_queries": [
         "¿Qué contiene el archivo simulado?",
         "¿Cómo se consulta una ficha del archivo?"
@@ -18,7 +22,9 @@
     "mock": true,
     "byok_router": "https://api.otari.ai/api/v1"
   },
-  "allowed_peers": ["http://localhost:5173"],
+  "allowed_peers": [
+    "http://localhost:5173"
+  ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
@@ -34,5 +40,36 @@
   },
   "theme": {
     "primary": "#8a5a2b"
+  },
+  "actions": {
+    "version": 1,
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [],
+    "module": "./site-actions.js"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "partner_archive",
+        "front_man": "partner_desk",
+        "aliases": [
+          "partner_archive",
+          "partner_desk"
+        ],
+        "url": "partner_archive"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "partner_archive",
+    "front_man": "partner_desk",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
   }
 }

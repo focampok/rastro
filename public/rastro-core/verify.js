@@ -1,6 +1,6 @@
-// Verification of an exported Rastro ledger.
+// Verification of exported Rastro ledgers and witness receipts.
 //
-// Checks, per agent:
+// Log checks, per agent:
 //   1. the public key matches the did:key;
 //   2. every entry's did, seq and prev;
 //   3. the SHA-256 hash of the canonical payload;
@@ -9,6 +9,12 @@
 //   6. against heads this verifier saw before: a different head is only
 //      accepted when the previously seen head still appears in the chain at the
 //      same sequence (a normal extension). Otherwise it is a rewrite.
+//
+// Receipt checks:
+//   - the receipt signature and shape;
+//   - the issuer's declared head against the issuer's loaded chain;
+//   - the issuer's seenHead against the counterparty's loaded chain.
+// A receipt about a chain that is not loaded is kept as an anchor.
 
 import { canonicalPayload, GENESIS_PREV, hashPayload } from "./chain.js";
 import {
@@ -18,6 +24,7 @@ import {
   publicKeyFromDid,
   verifyBytes,
 } from "./id.js";
+import { isReceipt, receiptId, verifyReceipt } from "./receipts.js";
 
 const encoder = new TextEncoder();
 
@@ -134,8 +141,8 @@ async function verifyAgent(agent, lastSeen) {
       if (!stillPresent) {
         rewrite = failure(
           "rewrite",
-          "The head differs from the last head this verifier saw, and the previous head is not in this chain.",
-          { did, index: seen.seq + 1, seq: seen.seq + 1 },
+          "la cadena actual no contiene el head visto",
+          { did, index: seen.seq, seq: seen.seq, seenHead: seen.head },
         );
         firstBreak = rewrite;
       }
@@ -199,5 +206,170 @@ export async function verifyLog(log, lastSeen = new Map()) {
     agents,
     firstBreak: failed?.firstBreak ?? null,
     headUpdates,
+  };
+}
+
+/**
+ * Verify one or more ledgers plus witness receipts.
+ *
+ * @param {Array<object>} documents Ledgers and receipts.
+ * @param {{lastSeen?: Map, anchors?: Array<object>}} [options]
+ * @returns {Promise<object>} Combined result, first break, anchors to persist and coverage.
+ */
+export async function verifyDocuments(documents, { lastSeen = new Map(), anchors = [] } = {}) {
+  const checkedAt = new Date().toISOString();
+  const logs = [];
+  const receipts = [];
+  const inputBreaks = [];
+
+  if (!Array.isArray(documents)) {
+    return {
+      ok: false,
+      checkedAt,
+      logs: [],
+      receipts: [],
+      firstBreak: failure("format", "The verifier expects an array of documents."),
+      anchors: [],
+      coverage: [],
+    };
+  }
+
+  for (const document of documents) {
+    if (isReceipt(document)) {
+      receipts.push(document);
+      continue;
+    }
+    if (document && typeof document === "object" && document.format === "rastro-log-v1") {
+      logs.push(document);
+      // Receipts travel inside the export's witness object (issued + held).
+      for (const receipt of [
+        ...(document.witness?.issued || []),
+        ...(document.witness?.held || []),
+      ]) {
+        if (isReceipt(receipt)) receipts.push(receipt);
+      }
+      continue;
+    }
+    inputBreaks.push(
+      failure("format", "Unsupported document: expected rastro-log-v1 or rastro-receipt-v1."),
+    );
+  }
+
+  const logResults = [];
+  for (const log of logs) logResults.push(await verifyLog(log, lastSeen));
+
+  // Keep the entries lists (verifyLog returns counts, not the source arrays).
+  const sourceByDid = new Map();
+  for (const log of logs) {
+    for (const agent of log.agents || []) {
+      sourceByDid.set(agent.did, {
+        publicKey: agent.publicKey,
+        head: agent.head,
+        entries: Array.isArray(agent.entries) ? agent.entries : [],
+      });
+    }
+  }
+  const logIndex = new Map();
+  for (const [did, source] of sourceByDid) {
+    logIndex.set(did, {
+      ...source,
+      bySeq: new Map(source.entries.map((entry) => [entry.seq, entry])),
+    });
+  }
+
+  const candidates = [...anchors, ...receipts];
+  const seenIds = new Set();
+  const receiptResults = [];
+  const verifiedReceipts = [];
+  let witnessBreak = null;
+
+  for (const receipt of candidates) {
+    const verified = await verifyReceipt(receipt);
+    if (!verified.ok) {
+      receiptResults.push({ ok: false, error: verified.error, receipt });
+      if (!witnessBreak) {
+        witnessBreak = failure("receipt", verified.error, { receiptId: null });
+      }
+      continue;
+    }
+    if (seenIds.has(verified.id)) continue;
+    seenIds.add(verified.id);
+    const checks = { issuerHead: null, seenHead: null };
+
+    const issuerLog = logIndex.get(receipt.issuer.did);
+    if (issuerLog) {
+      const target = issuerLog.bySeq.get(receipt.head.seq);
+      checks.issuerHead = Boolean(target && target.hash === receipt.head.hash);
+      if (!checks.issuerHead && !witnessBreak) {
+        witnessBreak = failure(
+          "witness",
+          `reescritura detectada por el testigo ${receipt.issuer.did} (${receipt.issuer.origin}), recibo ${verified.id}, seq ${receipt.head.seq}`,
+          {
+            did: receipt.issuer.did,
+            seq: receipt.head.seq,
+            receiptId: verified.id,
+            witness: receipt.issuer.did,
+            witnessOrigin: receipt.issuer.origin,
+            chain: "issuer",
+          },
+        );
+      }
+    }
+
+    if (receipt.seenHead) {
+      const counterpartyDid = receipt.seenHead.did || receipt.counterparty.did;
+      const counterpartyLog = counterpartyDid ? logIndex.get(counterpartyDid) : null;
+      if (counterpartyLog) {
+        const target = counterpartyLog.bySeq.get(receipt.seenHead.seq);
+        checks.seenHead = Boolean(target && target.hash === receipt.seenHead.hash);
+        if (!checks.seenHead && !witnessBreak) {
+          witnessBreak = failure(
+            "witness",
+            `reescritura detectada por el testigo ${receipt.issuer.did} (${receipt.issuer.origin}), recibo ${verified.id}, seq ${receipt.seenHead.seq}`,
+            {
+              did: counterpartyDid,
+              seq: receipt.seenHead.seq,
+              receiptId: verified.id,
+              witness: receipt.issuer.did,
+              witnessOrigin: receipt.issuer.origin,
+              chain: "counterparty",
+            },
+          );
+        }
+      }
+    }
+
+    verifiedReceipts.push(receipt);
+    receiptResults.push({
+      ok: checks.issuerHead !== false && checks.seenHead !== false,
+      id: verified.id,
+      receipt,
+      issuer: receipt.issuer,
+      checks,
+    });
+  }
+
+  const logBreak = logResults.find((result) => !result.ok)?.firstBreak || null;
+  const firstBreak = logBreak || inputBreaks[0] || witnessBreak || null;
+
+  const coverage = [];
+  for (const did of logIndex.keys()) {
+    let own = -1;
+    let witnessed = -1;
+    for (const receipt of verifiedReceipts) {
+      if (receipt.issuer.did === did) own = Math.max(own, receipt.head.seq);
+      if (receipt.seenHead?.did === did) witnessed = Math.max(witnessed, receipt.seenHead.seq);
+    }
+    coverage.push({ did, protectedTo: Math.max(own, witnessed), own, witnessed });
+  }
+
+  return {
+    ok: !firstBreak,
+    checkedAt,
+    logs: logResults,
+    receipts: receiptResults,
+    firstBreak,
+    anchors: verifiedReceipts,
+    coverage,
   };
 }

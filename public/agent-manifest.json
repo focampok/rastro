@@ -5,12 +5,16 @@
       "name": "rastro",
       "front_man": "rastro_desk",
       "hocon": "./rastro.network.json",
-      "description": "Explica cómo Rastro registra decisiones de agentes con trazabilidad verificable y a prueba de alteraciones.",
-      "tags": ["agentified-website", "tamper-evident", "audit"],
+      "description": "Rastro explica cómo se registran las decisiones de un agente con trazabilidad verificable: qué se decidió, con qué permiso, qué referencia de dato se usó, por qué y cuándo.",
+      "tags": [
+        "agentified-website",
+        "tamper-evident",
+        "audit"
+      ],
       "sample_queries": [
         "¿Qué es una bitácora a prueba de alteraciones?",
         "¿Cómo se registra una decisión y con qué permiso?",
-        "¿Qué pasa si alguien altera una entrada?",
+        "¿Qué pasa si alguien altera una entrada guardada?",
         "¿Qué datos guarda una entrada y cuáles nunca guarda?"
       ]
     }
@@ -20,7 +24,9 @@
     "mock": true,
     "byok_router": "https://api.otari.ai/api/v1"
   },
-  "allowed_peers": ["http://localhost:5174"],
+  "allowed_peers": [
+    "http://localhost:5174"
+  ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
@@ -41,10 +47,37 @@
     "version": 1,
     "module": "./site-actions.js",
     "bridge": "./bridge/action-bridge.html",
-    "agentTools": ["get_ledger_state"]
+    "agentTools": [
+      "get_ledger_state"
+    ]
   },
   "x-rastro": {
     "bitacora": true,
     "format": "rastro-log-v1"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "rastro",
+        "front_man": "rastro_desk",
+        "aliases": [
+          "rastro",
+          "rastro_desk"
+        ],
+        "url": "rastro"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "rastro",
+    "front_man": "rastro_desk",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
   }
 }

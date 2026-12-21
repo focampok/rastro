@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { canonicalize } from "../src/rastro/canonical.js";
-import { GENESIS_PREV, sha256Hex } from "../src/rastro/chain.js";
-import { generateIdentity, signBytes, toHex } from "../src/rastro/id.js";
-import { verifyLog } from "../src/rastro/verify.js";
+import { canonicalize } from "../public/rastro-core/canonical.js";
+import { GENESIS_PREV, sha256Hex } from "../public/rastro-core/chain.js";
+import { generateIdentity, signBytes, toHex } from "../public/rastro-core/id.js";
+import { verifyLog } from "../public/rastro-core/verify.js";
 
 async function makeEntry(identity, seq, prev, what) {
   const payload = {
@@ -114,7 +114,11 @@ describe("ledger verification", () => {
     const result = await verifyLog(rewritten, lastSeen);
     expect(result.ok).toBe(false);
     expect(result.firstBreak.kind).toBe("rewrite");
-    expect(result.firstBreak.rewrite).toBeUndefined();
+    // F0.7: the break points at the sequence whose head is no longer present,
+    // not at seen.seq + 1.
+    expect(result.firstBreak.index).toBe(0);
+    expect(result.firstBreak.seq).toBe(0);
+    expect(result.firstBreak.reason).toBe("la cadena actual no contiene el head visto");
   });
 
   it("rejects an unknown format", async () => {
