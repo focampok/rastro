@@ -220,6 +220,7 @@ export async function verifyDocuments(documents, { lastSeen = new Map(), anchors
   const checkedAt = new Date().toISOString();
   const logs = [];
   const receipts = [];
+  const standaloneReceipts = new Set();
   const inputBreaks = [];
 
   if (!Array.isArray(documents)) {
@@ -237,6 +238,7 @@ export async function verifyDocuments(documents, { lastSeen = new Map(), anchors
   for (const document of documents) {
     if (isReceipt(document)) {
       receipts.push(document);
+      standaloneReceipts.add(document);
       continue;
     }
     if (document && typeof document === "object" && document.format === "rastro-log-v1") {
@@ -278,6 +280,7 @@ export async function verifyDocuments(documents, { lastSeen = new Map(), anchors
   }
 
   const candidates = [...anchors, ...receipts];
+  const independentAnchors = new Set([...anchors, ...standaloneReceipts]);
   const seenIds = new Set();
   const receiptResults = [];
   const verifiedReceipts = [];
@@ -344,6 +347,7 @@ export async function verifyDocuments(documents, { lastSeen = new Map(), anchors
       ok: checks.issuerHead !== false && checks.seenHead !== false,
       id: verified.id,
       receipt,
+      independentAnchor: independentAnchors.has(receipt),
       issuer: receipt.issuer,
       checks,
     });

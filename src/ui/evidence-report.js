@@ -6,6 +6,8 @@ const TEXT = {
     disclaimer: "Este reporte es evidencia técnica de trazabilidad; no es asesoría legal ni certificación.",
     verification: "Verificación", strong: "Verificada con testigo cruzado", bounded: "Internamente válida (sin testigo cruzado)", invalid: "No válida",
     map: "Correspondencia técnica orientativa", eu: "EU AI Act art. 12: registros de eventos", iso: "ISO/IEC 42001: registros y trazabilidad del sistema de gestión",
+    euNote: "La cronología y los tipos de eventos registrados quedan disponibles para revisión; su suficiencia jurídica depende del contexto y la gobernanza del sistema.",
+    isoNote: "Los registros de bitácora y las referencias de testigos pueden apoyar una revisión de trazabilidad; esto no acredita conformidad.",
     no: "No disponible",
   },
   en: {
@@ -15,6 +17,8 @@ const TEXT = {
     disclaimer: "This report is technical traceability evidence, not legal advice or certification.",
     verification: "Verification", strong: "Verified with cross-origin witness", bounded: "Internally valid (no cross-origin witness)", invalid: "Invalid",
     map: "Indicative technical mapping", eu: "EU AI Act art. 12: event records", iso: "ISO/IEC 42001: management system records and traceability",
+    euNote: "Recorded event timelines and types are available for review; legal sufficiency depends on the system context and governance.",
+    isoNote: "Ledger records and witness references can support traceability review; this does not establish conformity.",
     no: "Not available",
   },
 };
@@ -37,9 +41,9 @@ export function generateEvidenceReport({ ledger, verification, policy, policyHas
     }
   }
   const stamps = entries.map((entry) => entry.timestamp).filter((value) => typeof value === "string").sort();
-  const coverage = verification?.coverage || [];
-  const primary = coverage[0];
-  const level = verification?.ok ? (primary?.protectedTo >= 0 ? "strong" : "bounded") : "invalid";
+  const strength = verificationLevel(verification);
+  const coverage = strength.coverage;
+  const level = strength.level;
   const report = {
     format: "rastro-evidence-report-v1",
     generatedAt: new Date().toISOString(),
@@ -55,7 +59,12 @@ export function generateEvidenceReport({ ledger, verification, policy, policyHas
     eventCounts,
     policy: policy ? { id: policy.network || t.unavailable, default: policy.default || t.unavailable, rules: policy.rules || [], sha256: policyHash || t.unavailable } : t.unavailable,
     decisions,
-    witnessCoverage: coverage.map((item) => ({ did: item.did, protectedTo: item.protectedTo >= 0 ? item.protectedTo : t.unavailable })),
+    witnessCoverage: coverage.map((item) => ({
+      did: item.did,
+      protectedTo: item.protectedTo >= 0 ? item.protectedTo : t.unavailable,
+      hasCoverage: item.protectedTo >= 0,
+      crossOriginTo: item.crossOriginTo >= 0 ? item.crossOriginTo : null,
+    })),
     verification: {
       ok: Boolean(verification?.ok),
       level: t[level],
@@ -67,7 +76,7 @@ export function generateEvidenceReport({ ledger, verification, policy, policyHas
         receiptId: verification.firstBreak.receiptId || t.unavailable,
       } : t.unavailable,
     },
-    technicalMapping: { [t.eu]: "Recorded event timeline and types are available for review; legal sufficiency depends on the system context and governance." , [t.iso]: "Ledger records and witness references can support traceability review; this does not establish conformity." },
+    technicalMapping: { [t.eu]: t.euNote, [t.iso]: t.isoNote },
     notices: [t.simulated, t.disclaimer],
   };
   const safeReport = redact(report);
@@ -78,11 +87,28 @@ function toMarkdown(report, t) {
   const firstBreak = typeof report.verification.firstBreak === "string"
     ? report.verification.firstBreak
     : `${report.verification.firstBreak.code}; did=${report.verification.firstBreak.did}; index=${report.verification.firstBreak.index}; seq=${report.verification.firstBreak.seq}; receipt=${report.verification.firstBreak.receiptId}`;
-  const lines = [`# ${report.title}`, "", `Generated: ${report.generatedAt}`, "", ...report.notices.map((notice) => `> ${notice}`), "", `## ${t.verification}`, "", `- Status: ${report.verification.level}`, `- First break: ${firstBreak}`, "", "## Agent inventory", ""];
+  const es = report.language === "es";
+  const labels = es ? {
+    generated: "Generado", status: "Estado", firstBreak: "Primera rotura", inventory: "Inventario de agentes",
+    period: "Periodo", first: "Primero", last: "Último", events: "Conteo de eventos", policy: "Política",
+    id: "Identificador", default: "Predeterminado", decisions: "Conteo de decisiones", allowed: "permitidas",
+    blocked: "bloqueadas", coverage: "Cobertura de testigos",
+    peerNote: "Los recibos del par se incorporan únicamente mediante la cobertura que calcula el verificador.",
+    cross: (seq) => `testigo cruzado hasta seq ${seq}`, local: "solo recibos locales", none: "sin cobertura de testigo",
+  } : {
+    generated: "Generated", status: "Status", firstBreak: "First break", inventory: "Agent inventory",
+    period: "Period", first: "First", last: "Last", events: "Event counts", policy: "Policy",
+    id: "ID", default: "Default", decisions: "Decision counts", allowed: "allowed",
+    blocked: "blocked", coverage: "Witness coverage",
+    peerNote: "Partner receipts enter only through the coverage calculated by the verifier.",
+    cross: (seq) => `cross-origin witness through seq ${seq}`, local: "local receipts only", none: "no witness coverage",
+  };
+  const lines = [`# ${report.title}`, "", `${labels.generated}: ${report.generatedAt}`, "", ...report.notices.map((notice) => `> ${notice}`), `> ${labels.peerNote}`, "", `## ${t.verification}`, "", `- ${labels.status}: ${report.verification.level}`, `- ${labels.firstBreak}: ${firstBreak}`, "", `## ${labels.inventory}`, ""];
   for (const item of report.inventory) lines.push(`- ${item.name} — ${item.did} — ${item.network} — ${item.origin}`);
-  lines.push("", "## Period", "", `- First: ${report.period.first}`, `- Last: ${report.period.last}`, "", "## Event counts", "", ...Object.entries(report.eventCounts).map(([kind, count]) => `- ${kind}: ${count}`), "", "## Policy", "", `- ID: ${typeof report.policy === "object" ? report.policy.id : t.unavailable}`, `- Default: ${typeof report.policy === "object" ? report.policy.default : t.unavailable}`, `- SHA-256: ${typeof report.policy === "object" ? report.policy.sha256 : t.unavailable}`, "", "## Decision counts", "");
-  for (const outcome of ["allowed", "blocked"]) lines.push(`### ${outcome}`, "", ...Object.entries(report.decisions[outcome]).map(([rule, count]) => `- ${rule}: ${count}`));
-  lines.push("", "## Witness coverage", "", ...report.witnessCoverage.map((item) => `- ${item.did}: ${item.protectedTo}`), "", `## ${t.map}`, "", ...Object.entries(report.technicalMapping).map(([heading, note]) => `### ${heading}\n\n${note}`));
+  lines.push("", `## ${labels.period}`, "", `- ${labels.first}: ${report.period.first}`, `- ${labels.last}: ${report.period.last}`, "", `## ${labels.events}`, "", ...Object.entries(report.eventCounts).map(([kind, count]) => `- ${kind}: ${count}`), "", `## ${labels.policy}`, "", `- ${labels.id}: ${typeof report.policy === "object" ? report.policy.id : t.unavailable}`, `- ${labels.default}: ${typeof report.policy === "object" ? report.policy.default : t.unavailable}`, `- SHA-256: ${typeof report.policy === "object" ? report.policy.sha256 : t.unavailable}`, "", `## ${labels.decisions}`, "");
+  for (const outcome of ["allowed", "blocked"]) lines.push(`### ${labels[outcome]}`, "", ...Object.entries(report.decisions[outcome]).map(([rule, count]) => `- ${rule}: ${count}`));
+  lines.push("", `## ${labels.coverage}`, "", ...report.witnessCoverage.map((item) => `- ${item.did}: ${item.protectedTo}; ${item.crossOriginTo !== null ? labels.cross(item.crossOriginTo) : item.hasCoverage ? labels.local : labels.none}`), "", `## ${t.map}`, "", ...Object.entries(report.technicalMapping).map(([heading, note]) => `### ${heading}\n\n${note}`));
   return lines.join("\n");
 }
 import { redact } from "../../public/rastro-core/redact.js";
+import { verificationLevel } from "./verification-level.js";

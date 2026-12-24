@@ -15,6 +15,8 @@ import {
   verifyDocuments,
   verifyReceipt,
 } from "../public/rastro-core/index.js";
+import { generateEvidenceReport } from "../src/ui/evidence-report.js";
+import { verificationLevel } from "../src/ui/verification-level.js";
 
 const RFC8032_SEED = "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60";
 const RFC8032_PUBLIC = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
@@ -323,6 +325,33 @@ describe("witness handshake", () => {
 });
 
 describe("verifier with witness receipts", () => {
+  it("uses independent cross-origin coverage for the level and evidence report", async () => {
+    const { storeA, storeB, recordA, receiptB } = await setupHandshake();
+    const clerk = await ensureAgentIdentity(storeA, NETWORK_A, "rastro_clerk");
+    await append(storeA, NETWORK_A, "rastro_clerk", "agent rastro_clerk start");
+    const logA = await exportLedger(storeA);
+    const clerkIndex = logA.agents.findIndex((agent) => agent.did === clerk.did);
+    logA.agents.unshift(logA.agents.splice(clerkIndex, 1)[0]);
+    const logB = await exportLedger(storeB);
+
+    const onlyA = await verifyDocuments([logA]);
+    expect(onlyA.coverage[0].did).toBe(clerk.did);
+    expect(verificationLevel(onlyA).level).toBe("bounded");
+    expect(generateEvidenceReport({ ledger: logA, verification: onlyA, language: "en" }).json.verification.level)
+      .toBe("Internally valid (no cross-origin witness)");
+    const anchored = await verifyDocuments([logA], { anchors: [receiptB] });
+    expect(verificationLevel(anchored).level).toBe("strong");
+
+    const combined = await verifyDocuments([logA, logB]);
+    const strength = verificationLevel(combined);
+    expect(combined.coverage[0].did).toBe(clerk.did);
+    expect(strength.level).toBe("strong");
+    expect(strength.crossWitnesses.get(recordA.did)).toBeGreaterThanOrEqual(0);
+    expect(strength.coverage.find((item) => item.did === clerk.did).crossOriginTo).toBe(-1);
+    expect(generateEvidenceReport({ ledger: logA, verification: combined, language: "en" }).json.verification.level)
+      .toBe("Verified with cross-origin witness");
+  });
+
   it("detects a fully re-signed rewrite through the counterparty receipt", async () => {
     const { storeA, storeB, receiptB } = await setupHandshake();
     const logB = await exportLedger(storeB);
@@ -332,11 +361,14 @@ describe("verifier with witness receipts", () => {
     expect(rewrittenA.witness.none).toBe(true);
 
     // A alone is internally valid: it dropped its own receipts.
-    expect((await verifyDocuments([rewrittenA])).ok).toBe(true);
+    const alone = await verifyDocuments([rewrittenA]);
+    expect(alone.ok).toBe(true);
+    expect(verificationLevel(alone).level).toBe("bounded");
 
     // With B's export, the receipt B holds exposes the rewrite.
     const combined = await verifyDocuments([rewrittenA, logB]);
     expect(combined.ok).toBe(false);
+    expect(verificationLevel(combined).level).toBe("invalid");
     expect(combined.firstBreak.kind).toBe("witness");
     const coverageA = combined.coverage.find((item) => item.did === rewrittenA.agents[0].did);
     expect(coverageA.protectedTo).toBe(-1);

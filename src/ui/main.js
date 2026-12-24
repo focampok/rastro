@@ -1,7 +1,7 @@
 import "./styles.css";
 import { getLang, initI18n, onLangChange, t } from "./i18n.js";
 import { generateEvidenceReport } from "./evidence-report.js";
-import { guardUiState } from "./guard-state.js";
+import { guardUiState, translateGuardReason, witnessButtonDisabled } from "./guard-state.js";
 
 const CORE_URL = `${location.origin}/rastro-core/index.js`;
 const RUNTIME_URL = `${location.origin}/runtime/index.js`;
@@ -172,7 +172,7 @@ async function start() {
     if (!guard.status.hookInstalled) {
       setStatus(
         byId("guard-status"),
-        t("guard.inactive", { reason: guard.status.reason || "hook missing" }),
+        t("guard.inactive", { reason: translateGuardReason(guard.status.reason || "hook missing", getLang()) }),
         "error",
       );
     }
@@ -368,7 +368,7 @@ async function updateWitnessPanel() {
       setStatus(status, state === "failed" ? t("witness.failed", { error: t("witness.retry") }) : t("witness.pending"));
       if (button) {
         button.hidden = false;
-        button.disabled = witnessBusy;
+        button.disabled = witnessButtonDisabled(currentGuardUiMode(), witnessBusy);
         button.textContent = t("witness.button", { host: lastInteraction.peerHost });
       }
     }
@@ -539,7 +539,7 @@ function renderGuardPanel() {
   if (uiState.messageKey === "guard.inactive") {
     setStatus(
       status,
-      t("guard.inactive", { reason: guard.status.reason || "hook missing" }),
+      t("guard.inactive", { reason: translateGuardReason(guard.status.reason || "hook missing", getLang()) }),
       "error",
     );
     if (badge) badge.textContent = t("guard.badgeOff");
@@ -560,6 +560,11 @@ function renderGuardPanel() {
     );
     if (badge) badge.textContent = t("guard.badgeOff");
   }
+}
+
+function currentGuardUiMode() {
+  if (!guard) return "inactive";
+  return guard.status.mode === "active" && !guard.status.hookInstalled ? "inactive" : guard.status.mode;
 }
 
 async function runGuardTest(actionName, args) {

@@ -24,6 +24,20 @@ export function replaceOrigins(text, values) {
   return text.replaceAll("__RASTRO_ORIGIN__", values.RASTRO_ORIGIN).replaceAll("__PARTNER_ORIGIN__", values.PARTNER_ORIGIN);
 }
 
+const MARKER_FILES = new Set([
+  "agent-manifest.json",
+  "rastro-policy.json",
+  "rastro.network.json",
+  "bridge/bridge-actions.js",
+]);
+
+export function markerContentType(pathname) {
+  const extension = extname(pathname);
+  if (extension === ".json") return "application/json; charset=utf-8";
+  if (extension === ".js" || extension === ".mjs") return "text/javascript; charset=utf-8";
+  return null;
+}
+
 async function walk(dir) {
   const out = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -52,10 +66,14 @@ export function originsPlugin(root, publicDir) {
         try {
           const pathname = decodeURIComponent(new URL(req.url, "http://vite.local").pathname);
           const file = resolve(publicDir, `.${pathname}`);
-          if (!file.startsWith(resolve(publicDir)) || extname(file) === "" || !pathname.startsWith("/")) return next();
+          const relative = pathname.replace(/^\/+/, "");
+          const contentType = markerContentType(pathname);
+          const publicRoot = resolve(publicDir);
+          if (!file.startsWith(`${publicRoot}/`) || !pathname.startsWith("/") || !contentType || !MARKER_FILES.has(relative)) return next();
           const source = await readFile(file, "utf8");
+          if (!source.includes("__RASTRO_ORIGIN__") && !source.includes("__PARTNER_ORIGIN__")) return next();
           const body = replaceOrigins(source, values);
-          res.setHeader("Content-Type", pathname.endsWith(".json") ? "application/json; charset=utf-8" : "text/javascript; charset=utf-8");
+          res.setHeader("Content-Type", contentType);
           res.end(body);
         } catch { next(); }
       });

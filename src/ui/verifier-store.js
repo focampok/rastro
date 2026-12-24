@@ -3,7 +3,7 @@
 // clears both, which is the honest limit of tamper-evidence without a server.
 
 const DB_NAME = "rastro-verifier";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const HEADS = "heads";
 const RECEIPTS = "receipts";
 
@@ -103,7 +103,7 @@ export function saveHead(update) {
  */
 export async function getAllReceipts() {
   const records = await readAll(RECEIPTS);
-  return records.map((record) => record.receipt);
+  return records.filter((record) => record.independent === true).map((record) => record.receipt);
 }
 
 /**
@@ -114,12 +114,13 @@ export async function getAllReceipts() {
  */
 export function saveReceipts(entries) {
   return write(RECEIPTS, (store) => {
-    for (const { id, receipt } of entries) {
+    for (const { id, receipt, independentAnchor = false } of entries) {
       store.put({
         id,
         receipt,
         issuerDid: receipt?.issuer?.did || "",
         counterpartyDid: receipt?.seenHead?.did || receipt?.counterparty?.did || "",
+        independent: Boolean(independentAnchor),
         seenAt: new Date().toISOString(),
       });
     }

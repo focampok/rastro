@@ -1,5 +1,6 @@
 import "./styles.css";
 import { getLang, initI18n, onLangChange, t } from "./i18n.js";
+import { verificationLevel } from "./verification-level.js";
 import {
   clearAll,
   getAllReceipts,
@@ -156,8 +157,8 @@ async function runVerify() {
     }
   }
   const goodReceipts = result.receipts
-    .filter((entry) => entry.ok && entry.id && entry.receipt)
-    .map((entry) => ({ id: entry.id, receipt: entry.receipt }));
+    .filter((entry) => entry.ok && entry.independentAnchor && entry.id && entry.receipt)
+    .map((entry) => ({ id: entry.id, receipt: entry.receipt, independentAnchor: true }));
   if (goodReceipts.length) {
     try {
       await saveReceipts(goodReceipts);
@@ -211,10 +212,11 @@ function renderResult(result, storeError, saved) {
         "muted",
       ),
     );
-    const primary = result.coverage?.[0];
-    if (primary && primary.protectedTo >= 0) {
+    const strength = verificationLevel(result);
+    if (strength.level === "strong") {
       container.append(message(t("verifier.strong"), "verify-strength"));
-      container.append(message(t("verifier.strongLimit", { seq: primary.protectedTo }), "muted"));
+      const seq = Math.max(...strength.crossWitnesses.values());
+      container.append(message(t("verifier.strongLimit", { seq }), "muted"));
     } else {
       container.append(message(t("verifier.bounded"), "verify-strength"));
       container.append(message(t("verifier.internalLimit"), "muted"));
@@ -396,7 +398,7 @@ function renderCoverage(result) {
   const container = byId("coverage");
   if (!container) return;
   container.replaceChildren();
-  const coverage = result?.coverage || [];
+  const coverage = result ? verificationLevel(result).coverage : [];
   if (!coverage.length) {
     container.append(message(t("witness.noCoverage"), "muted"));
     return;
@@ -412,9 +414,13 @@ function renderCoverage(result) {
     did.append(text, copyButton(item.did, t("verifier.did")));
     const detail = document.createElement("span");
     detail.className = "muted";
-    detail.textContent = item.protectedTo >= 0
+    const level = item.crossOriginTo >= 0
+      ? t("verifier.coverageCross", { seq: item.crossOriginTo })
+      : item.protectedTo >= 0 ? t("verifier.coverageLocal") : t("verifier.coverageNoReceipt");
+    const coverageText = item.protectedTo >= 0
       ? t("verifier.coverageLine", { did: short(item.did), seq: item.protectedTo })
       : t("verifier.coverageNone", { did: short(item.did) });
+    detail.textContent = `${coverageText} · ${level}`;
     line.append(did, detail);
     container.append(line);
   }

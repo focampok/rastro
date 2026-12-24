@@ -18,7 +18,9 @@ IndexedDB guarda identidades, entradas y recibos por origen. El verificador loca
 
 ### Verificación
 
-El verificador devuelve códigos estables (`format`, `agent`, `entry`, `head`, `rewrite`, `witness`, `receipt`) junto con parámetros. La UI traduce los códigos al idioma elegido. El nivel acotado indica una cadena válida sin testigo cruzado; el nivel fuerte requiere recibo válido que coincida con el head de un DID cargado. La cobertura se informa por DID y termina en el último head coincidente.
+El verificador devuelve códigos estables (`format`, `agent`, `entry`, `head`, `rewrite`, `witness`, `receipt`) junto con parámetros. La UI traduce los códigos al idioma elegido. Un resultado no verde es inválido. El nivel fuerte exige un recibo verificado con ambos heads coincidentes: el DID observado y el DID emisor deben tener sus bitácoras cargadas, y los orígenes del emisor y de la contraparte deben ser distintos. Un recibo incluido solo en la exportación de su propio origen no cuenta como testigo cruzado. También cuenta un ancla independiente guardada por el verificador si cumple las mismas comprobaciones. El nivel acotado indica que la cadena es internamente válida, pero no cumple ese criterio. La cobertura se informa por DID y distingue la parte respaldada por testigo cruzado de los recibos locales.
+
+Casos de referencia: **A sola → acotada** (aunque A incluya recibos); **A + B → fuerte** cuando los recibos coinciden y ambas bitácoras están cargadas; **A reescrita sola → acotada** si la cadena re-firmada es internamente válida; **A reescrita + B → inválida** cuando el recibo independiente de B contradice el head reescrito de A.
 
 ## English
 
@@ -38,4 +40,6 @@ IndexedDB stores identities, entries, and receipts per origin. The local verifie
 
 ### Verification
 
-The verifier returns stable codes (`format`, `agent`, `entry`, `head`, `rewrite`, `witness`, `receipt`) with parameters. UI text is translated to the selected language. The bounded level means a valid chain without a cross-origin witness; the strong level requires a valid receipt matching the head of a loaded DID. Coverage is reported per DID through the latest matching head.
+The verifier returns stable codes (`format`, `agent`, `entry`, `head`, `rewrite`, `witness`, `receipt`) with parameters. UI text is translated to the selected language. A non-green result is invalid. The strong level requires a verified receipt with both heads matching: the observed DID and the issuer DID must have their ledgers loaded, and the issuer and counterparty origins must differ. A receipt bundled only with its own origin's export does not count as a cross-origin witness. A verifier-saved independent anchor also counts when it meets the same checks. The bounded level means the chain is internally valid but does not meet that criterion. Coverage is reported per DID and distinguishes the portion backed by a cross-origin witness from local receipts.
+
+Reference cases: **A alone → bounded** (even when A includes receipts); **A + B → strong** when receipts match and both ledgers are loaded; **rewritten A alone → bounded** when the re-signed chain is internally valid; **rewritten A + B → invalid** when B's independent receipt contradicts A's rewritten head.

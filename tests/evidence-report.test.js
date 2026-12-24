@@ -19,7 +19,7 @@ describe("technical evidence report", () => {
     expect(json.decisions).toEqual({ allowed: { "allow-archive": 1 }, blocked: { "deny-purge": 1 } });
     expect(json.policy.sha256).toBe("a".repeat(64));
     expect(json.witnessCoverage[0].protectedTo).toBe(1);
-    expect(json.verification.level).toContain("Verified with cross-origin witness");
+    expect(json.verification.level).toContain("Internally valid (no cross-origin witness)");
   });
   it("states unavailable fields, localizes both formats, and redacts BYOK canaries", () => {
     const canary = "sk-RASTRO-CANARY-123456789";
@@ -33,5 +33,15 @@ describe("technical evidence report", () => {
     expect(es.markdown).toContain("no es asesoría legal ni certificación");
     expect(en.markdown).toContain("not legal advice or certification");
     expect(JSON.stringify(es)).not.toMatch(/blockchain|web3|inmutable|immutable/i);
+    for (const englishLabel of [/^Generated:/m, /^- Status:/m, /^- First break:/m, /^## Agent inventory$/m, /^## Period$/m, /^- First:/m, /^- Last:/m, /^## Event counts$/m, /^## Policy$/m, /^- ID:/m, /^- Default:/m, /^## Decision counts$/m, /^### allowed$/m, /^### blocked$/m, /^## Witness coverage$/m]) {
+      expect(es.markdown).not.toMatch(englishLabel);
+    }
+    expect(es.markdown).toContain("Los recibos del par se incorporan únicamente mediante la cobertura que calcula el verificador.");
+    expect(es.markdown).toContain("La cronología y los tipos de eventos registrados quedan disponibles para revisión");
+    expect(es.markdown).toContain("Los registros de bitácora y las referencias de testigos pueden apoyar una revisión de trazabilidad");
+    for (const englishLabel of [/^Generated:/m, /^- Status:/m, /^- First break:/m, /^## Agent inventory$/m, /^## Period$/m, /^## Event counts$/m, /^## Policy$/m, /^## Decision counts$/m, /^### allowed$/m, /^### blocked$/m, /^## Witness coverage$/m]) {
+      expect(en.markdown).toMatch(englishLabel);
+    }
+    expect(en.markdown).toContain("Partner receipts enter only through the coverage calculated by the verifier.");
   });
 });

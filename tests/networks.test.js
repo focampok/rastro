@@ -149,6 +149,10 @@ describe("partner origin conformance assets", () => {
     expect(network.findFrontMan()).toBe("partner_desk");
     expect(validation.externals).toEqual([]);
   });
+
+  it("keeps the legacy partner network alias byte-identical to the manifest target", () => {
+    expect(read("partner/public/partner.network.json")).toBe(read("partner/public/partner_archive.network.json"));
+  });
 });
 
 describe("single core, vendored runtime and static assets", () => {
