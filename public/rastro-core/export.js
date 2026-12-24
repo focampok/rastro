@@ -50,6 +50,9 @@ export async function exportLedger(store) {
 }
 
 /**
+ * Demo only: re-signs a rewritten chain to demonstrate cross-origin detection.
+ * Integrations should use exportLedger() and must not expose this operation.
+ *
  * Download the current export in the browser.
  *
  * @param {object} store Store interface.

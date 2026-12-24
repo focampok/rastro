@@ -4,7 +4,7 @@
     {
       "name": "partner_archive",
       "front_man": "partner_desk",
-      "hocon": "./partner.network.json",
+      "hocon": "./partner_archive.network.json",
       "description": "Archivo Par (simulado): un segundo origen agéntico con datos de demostración. Rastro puede cargar esta red para mostrar que la interacción queda registrada en su bitácora.",
       "tags": [
         "agentified-website",
@@ -23,12 +23,12 @@
     "byok_router": "https://api.otari.ai/api/v1"
   },
   "allowed_peers": [
-    "http://localhost:5173"
+    "__RASTRO_ORIGIN__"
   ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Solo la red local de Rastro en http://localhost:5173."
+    "note": "Solo la red local de Rastro en __RASTRO_ORIGIN__."
   },
   "deployment": {
     "mode": "static",

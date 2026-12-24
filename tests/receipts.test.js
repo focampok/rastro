@@ -338,6 +338,8 @@ describe("verifier with witness receipts", () => {
     const combined = await verifyDocuments([rewrittenA, logB]);
     expect(combined.ok).toBe(false);
     expect(combined.firstBreak.kind).toBe("witness");
+    const coverageA = combined.coverage.find((item) => item.did === rewrittenA.agents[0].did);
+    expect(coverageA.protectedTo).toBe(-1);
     expect(combined.firstBreak.receiptId).toBeTruthy();
     expect(combined.firstBreak.witnessOrigin).toBe(ORIGIN_B);
 

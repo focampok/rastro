@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { exportLedger } from "../public/rastro-core/export.js";
-import { initLedger } from "../public/rastro-core/logger.js";
+import { appendDomainEntry, ensureAgentIdentity, initLedger } from "../public/rastro-core/logger.js";
+import { didFromPublicKey, toHex } from "../public/rastro-core/id.js";
 import { createMemoryStore } from "../public/rastro-core/store-memory.js";
 import { verifyLog } from "../public/rastro-core/verify.js";
 import { TraceBus } from "../public/runtime/trace.js";
@@ -31,6 +32,33 @@ async function makeLogger(store, names) {
 }
 
 describe("LedgerLogger", () => {
+  it("retries an IndexedDB ConstraintError append once", async () => {
+    const store = createMemoryStore();
+    let attempts = 0;
+    const add = store.addEntry.bind(store);
+    store.addEntry = async (entry) => {
+      attempts += 1;
+      if (attempts === 1) { const error = new Error("unique index conflict"); error.name = "ConstraintError"; throw error; }
+      return add(entry);
+    };
+    const entry = await appendDomainEntry({ store, networkName: "rastro", agentName: "rastro_desk", fields: { what: "retry test" } });
+    expect(entry.seq).toBe(0);
+    expect(attempts).toBe(2);
+  });
+
+  it("rotates an extractable demo identity and drops its old chain", async () => {
+    const store = createMemoryStore();
+    const pair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
+    const raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
+    const did = didFromPublicKey(raw);
+    await store.putAgent({ id: "rastro::rastro_desk", network: "rastro", agent: "rastro_desk", did, publicKeyRaw: raw, publicKeyHex: toHex(raw), privateKey: pair.privateKey, seq: 1, head: "f".repeat(64) });
+    await store.addEntry({ did, seq: 0, timestamp: new Date().toISOString(), what: "old", permission: "", dataRef: "", why: "", prev: "0".repeat(64), hash: "f".repeat(64), signature: "" });
+    const rotated = await ensureAgentIdentity(store, "rastro", "rastro_desk");
+    expect(rotated.did).not.toBe(did);
+    expect(rotated.privateKey.extractable).toBe(false);
+    expect(rotated.rotatedAt).toBeTruthy();
+    expect(await store.getEntries(did)).toEqual([]);
+  });
   it("records a real TraceBus span into a verifiable export", async () => {
     const store = createMemoryStore();
     const { bus, logger } = await makeLogger(store);
@@ -67,7 +95,7 @@ describe("LedgerLogger", () => {
     const remote = entries.find((entry) => entry.what.includes("remote call end"));
     expect(remote).toBeTruthy();
     expect(remote.permission).toContain("peer=localhost:5174");
-    expect(remote.permission).toContain("executed-in-caller-browser; not-signed-by-peer");
+    expect(remote.permission).not.toContain("not-signed-by-peer");
     expect(logger.latestRemoteInteraction("localhost:5174")).toBeTruthy();
   });
 
@@ -82,7 +110,7 @@ describe("LedgerLogger", () => {
     const entries = exported.agents.flatMap((agent) => agent.entries);
     const peer = entries.find((entry) => entry.what.includes("peer:localhost:5174"));
     expect(peer).toBeTruthy();
-    expect(peer.permission).toContain("executed-in-caller-browser; not-signed-by-peer");
+    expect(peer.permission).toContain("peer-interaction; observed-in-caller-browser");
     expect(peer.did).toBe(logger.getRecord("rastro_desk").did);
   });
 

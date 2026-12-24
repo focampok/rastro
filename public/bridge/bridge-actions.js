@@ -10,7 +10,7 @@ import {
   receiveWitness,
 } from "../rastro-core/index.js";
 
-const PARTNER_ORIGIN = "http://localhost:5174";
+const PARTNER_ORIGIN = "__PARTNER_ORIGIN__";
 
 async function buildGuard() {
   const manifest = await (await fetch("/agent-manifest.json", { cache: "no-store" })).json();

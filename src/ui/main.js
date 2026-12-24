@@ -1,9 +1,11 @@
 import "./styles.css";
 import { getLang, initI18n, onLangChange, t } from "./i18n.js";
+import { generateEvidenceReport } from "./evidence-report.js";
+import { guardUiState } from "./guard-state.js";
 
 const CORE_URL = `${location.origin}/rastro-core/index.js`;
 const RUNTIME_URL = `${location.origin}/runtime/index.js`;
-const PARTNER_URL = "http://localhost:5174/partner_archive";
+const PARTNER_URL = "__PARTNER_ORIGIN__/partner_archive";
 const MAX_ROWS = 40;
 
 let core = null;
@@ -14,6 +16,7 @@ let guard = null;
 let renderTimer = null;
 let lastInteraction = null;
 let witnessBusy = false;
+const unpersistedGuardDecisions = [];
 
 initI18n();
 bindControls();
@@ -68,12 +71,24 @@ function copyButton(value, label) {
   button.setAttribute("aria-label", label);
   button.addEventListener("click", async () => {
     const copied = await copyText(value);
-    button.textContent = copied ? t("ledger.copied") : "—";
+    button.textContent = copied ? t("ledger.copied") : t("ledger.copyFailed");
+    if (!copied) selectCopyValue(value);
     setTimeout(() => {
       button.textContent = t("ledger.copy");
     }, 1200);
   });
   return button;
+}
+
+function selectCopyValue(value) {
+  const area = document.createElement("textarea");
+  area.value = value;
+  area.setAttribute("aria-label", t("ledger.copyFailed"));
+  area.style.width = "100%";
+  area.style.minHeight = "3rem";
+  document.body.append(area);
+  area.focus();
+  area.select();
 }
 
 function scheduleRender() {
@@ -148,6 +163,10 @@ async function start() {
       exportLedger: () => core.downloadLedger(store),
       getLastInteraction: () => lastInteraction,
     };
+    for (const id of ["evidence-report-btn", "hero-report-btn"]) {
+      const button = byId(id);
+      if (button) button.disabled = false;
+    }
 
     setStatus(byId("boot-status"), t("chat.ready"), "ok");
     if (!guard.status.hookInstalled) {
@@ -170,6 +189,10 @@ async function start() {
 }
 
 function bindControls() {
+  for (const id of ["evidence-report-btn", "hero-report-btn"]) {
+    const button = byId(id);
+    if (button) button.disabled = true;
+  }
   byId("export-btn")?.addEventListener("click", async () => {
     try {
       await core.downloadLedger(store);
@@ -178,6 +201,8 @@ function bindControls() {
       setStatus(byId("ledger-status"), String(error?.message || error), "error");
     }
   });
+  byId("evidence-report-btn")?.addEventListener("click", generateReport);
+  byId("hero-report-btn")?.addEventListener("click", generateReport);
   byId("peer-btn")?.addEventListener("click", loadPartner);
   byId("tamper-btn")?.addEventListener("click", tamperDemo);
   byId("restore-btn")?.addEventListener("click", restoreDemo);
@@ -188,6 +213,34 @@ function bindControls() {
   byId("guard-write")?.addEventListener("click", () => runGuardTest("simulate_archive_request", {}));
   byId("guard-partner")?.addEventListener("click", () => runGuardTest("release_record", { id: "SIM-001" }));
   byId("guard-purge")?.addEventListener("click", () => runGuardTest("simulate_purge_ledger", {}));
+}
+
+async function generateReport() {
+  try {
+    const ledger = await core.exportLedger(store);
+    const verification = await core.verifyDocuments([ledger]);
+    let policy = null;
+    try {
+      const response = await fetch("/rastro-policy.json", { cache: "no-store" });
+      if (response.ok) policy = await response.json();
+    } catch { policy = null; }
+    const agentInfo = await store.getAllAgents();
+    const { json, markdown } = generateEvidenceReport({ ledger, verification, policy, policyHash: guard?.status.policyHash, origin: location.origin, language: getLang(), agentInfo });
+    downloadReport(`rastro-evidence-${getLang()}.json`, JSON.stringify(json, null, 2), "application/json");
+    downloadReport(`rastro-evidence-${getLang()}.md`, markdown, "text/markdown");
+    setStatus(byId("ledger-status"), t("report.ready"), "ok");
+  } catch (error) {
+    setStatus(byId("ledger-status"), String(error?.message || error), "error");
+  }
+}
+
+function downloadReport(filename, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function disableLedgerActions() {
@@ -282,7 +335,7 @@ function findAction(name, peerHost = "") {
 function peerOriginOf(host) {
   if (typeof host !== "string" || !host) return "";
   if (/^https?:\/\//i.test(host)) return new URL(host).origin;
-  return `http://${host}`;
+  return `${location.protocol}//${host}`;
 }
 
 async function updateWitnessPanel() {
@@ -397,13 +450,23 @@ async function exchangeReceipts() {
       crypto.randomUUID(),
     );
     const receipt = receipts?.[0];
-    if (receipt?.status === "blocked") {
+    const actionDenial = receipt?.status === "blocked" ? receipt : receipt?.result?.blocked ? receipt.result : null;
+    if (actionDenial) {
+      if (actionDenial.auditPersisted === false) {
+        unpersistedGuardDecisions.unshift({
+          what: "action blocked rastro_witness",
+          permission: `rule=${actionDenial.rule || "?"}`,
+          why: actionDenial.reason || "",
+          timestamp: new Date().toISOString(),
+        });
+      }
       await core.setWitnessState(store, interaction.hash, "failed");
       setStatus(
         status,
-        t("witness.blocked", { rule: receipt.rule || "?", reason: receipt.reason || "?" }),
+        `${t("witness.blocked", { rule: actionDenial.rule || "?", reason: actionDenial.reason || "?" })}${actionDenial.auditPersisted === false ? ` · ${t("guard.auditMissing")}` : ""}`,
         "error",
       );
+      await renderGuardDecisions();
       return;
     }
     if (receipt?.status !== "succeeded" || !receipt.result?.receipt) {
@@ -472,14 +535,15 @@ function renderGuardPanel() {
     setStatus(status, t("guard.loading"));
     return;
   }
-  if (!guard.status.hookInstalled) {
+  const uiState = guardUiState(guard.status.mode === "active" && !guard.status.hookInstalled ? "inactive" : guard.status.mode);
+  if (uiState.messageKey === "guard.inactive") {
     setStatus(
       status,
       t("guard.inactive", { reason: guard.status.reason || "hook missing" }),
       "error",
     );
-    if (badge) badge.textContent = "off";
-    for (const id of ["guard-read", "guard-write", "guard-partner", "guard-purge"]) {
+    if (badge) badge.textContent = t("guard.badgeOff");
+    for (const id of uiState.disabledControls) {
       const element = byId(id);
       if (element) element.disabled = true;
     }
@@ -487,14 +551,14 @@ function renderGuardPanel() {
   }
   if (guard.status.active) {
     setStatus(status, t("guard.policy", { hash: short(guard.status.policyHash) }), "ok");
-    if (badge) badge.textContent = "on";
+    if (badge) badge.textContent = t("guard.badgeOn");
   } else {
     setStatus(
       status,
       t("guard.policyOff", { error: guard.status.reason || "policy unavailable" }),
       "error",
     );
-    if (badge) badge.textContent = "off";
+    if (badge) badge.textContent = t("guard.badgeOff");
   }
 }
 
@@ -533,9 +597,13 @@ async function runGuardTest(actionName, args) {
     const reasonText = receipt?.reason ? ` · ${receipt.reason}` : "";
     const detail = `${t("guard.resultStatus", { status: statusText })}${ruleText}${reasonText}`;
     const confirmNote = harnessConfirmNote(confirmCalled);
+    const auditNote = receipt?.auditPersisted === false ? ` · ${t("guard.auditMissing")}` : "";
+    if (receipt?.auditPersisted === false) {
+      unpersistedGuardDecisions.unshift({ what: `action blocked ${actionName}`, permission: `rule=${receipt.rule || "?"}`, why: receipt.reason || "", timestamp: new Date().toISOString() });
+    }
     setStatus(
       result,
-      `${detail}${confirmNote}`,
+      `${detail}${auditNote}${confirmNote}`,
       receipt?.status === "blocked" ? "error" : "ok",
     );
   } catch (error) {
@@ -561,10 +629,8 @@ async function renderGuardDecisions() {
   let agents = [];
   try {
     agents = await store.getAllAgents();
-  } catch {
-    return;
-  }
-  const entries = [];
+  } catch { agents = []; }
+  const entries = [...unpersistedGuardDecisions.map((entry) => ({ ...entry, auditPersisted: false }))];
   for (const agent of agents) {
     let list = [];
     try {
@@ -594,7 +660,7 @@ async function renderGuardDecisions() {
     permission.textContent = entry.permission;
     const why = document.createElement("span");
     why.className = "muted";
-    why.textContent = entry.why;
+    why.textContent = entry.auditPersisted === false ? `${entry.why} · ${t("guard.auditMissing")}` : entry.why;
     item.append(what, permission, why);
     container.append(item);
   }

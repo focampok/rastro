@@ -81,7 +81,7 @@ export function decide(request, { manifest, policy, siteOrigin: contextSiteOrigi
     !policy ||
     typeof policy !== "object" ||
     !Array.isArray(policy.rules) ||
-    (policy.default !== "deny" && policy.default !== "allow")
+    policy.default !== "deny"
   ) {
     return fail("no-policy", "the local policy is unavailable; deny all");
   }
@@ -132,7 +132,6 @@ export function decide(request, { manifest, policy, siteOrigin: contextSiteOrigi
   const allow = matching.find((rule) => rule.allow === true);
   if (allow) return pass(allow.id || "allow", allow.reason || "allowed by policy");
 
-  if (policy.default === "allow") return pass("default-allow", "no rule matched; default allow");
   return fail("default-deny", "no rule matched; default deny");
 }
 
@@ -148,6 +147,7 @@ export async function loadPolicy(url) {
     if (!response.ok) throw new Error(`policy answered ${response.status}`);
     const text = await response.text();
     const policy = JSON.parse(text);
+    if (!policy || policy.default !== "deny" || !Array.isArray(policy.rules)) throw new Error("policy is invalid: default must be deny and rules must be an array");
     const hash = await sha256Hex(text);
     return { policy, hash, error: null };
   } catch (error) {
@@ -173,15 +173,16 @@ export function createGuard({
   getAgentForAction,
 }) {
   const status = {
-    active: Boolean(manifest && policy && Array.isArray(policy.rules)),
+    active: Boolean(manifest && policy && policy.default === "deny" && Array.isArray(policy.rules) && store && network),
+    mode: manifest && policy && policy.default === "deny" && Array.isArray(policy.rules) && store && network ? "active" : "deny-all",
     policyLoaded: Boolean(policy),
     policyHash: policyHash || "",
     hookInstalled: false,
-    reason: policy ? "" : "policy unavailable",
+    reason: !store || !network ? "audit store unavailable" : policy ? "" : "policy unavailable",
   };
 
   function evaluate(request) {
-    if (!status.active) {
+    if (status.mode !== "active") {
       return {
         allow: false,
         ruleId: "guard-inactive",
@@ -193,10 +194,10 @@ export function createGuard({
   }
 
   async function record(decision, request) {
-    if (!store || !network) return;
+    if (!store || !network) return false;
     const who = request.agent || "unattributed";
     const agentName = agentNames.includes(who) ? who : frontMan;
-    if (!agentName) return;
+    if (!agentName) return false;
     try {
       const dataRef = `sha256:${await sha256Hex(canonicalize(redact(request.args || {})))}`;
       await appendDomainEntry({
@@ -210,9 +211,10 @@ export function createGuard({
           dataRef,
         },
       });
+      return true;
     } catch (error) {
-      // The guard must not fail open because the log could not be written.
       console.error("Rastro guard: could not record decision", error);
+      return false;
     }
   }
 
@@ -232,11 +234,12 @@ export function createGuard({
       };
       const decision = evaluate(request);
       if (!decision.allow) {
-        await record(decision, request);
-        return { ok: false, blocked: true, rule: decision.ruleId, reason: decision.reason };
+        const auditPersisted = await record(decision, request);
+        return { ok: false, blocked: true, rule: decision.ruleId, reason: decision.reason, auditPersisted };
       }
       if (direction === "inbound" && WRITE_EFFECTS.has(definition.effect)) {
-        await record(decision, request);
+        const auditPersisted = await record(decision, request);
+        if (!auditPersisted) return { ok: false, blocked: true, rule: "log-unavailable", reason: "The decision could not be saved to the audit ledger.", auditPersisted: false };
       }
       return execute(args, runtimeCtx);
     };
@@ -246,12 +249,14 @@ export function createGuard({
     const original = engine?.actions?.execute;
     if (typeof original !== "function") {
       status.active = false;
+      status.mode = "inactive";
       status.reason = "engine.actions.execute is missing or changed";
       return false;
     }
     engine.actions.execute = async (plan, confirm, invocationId) => {
       if (!Array.isArray(plan)) {
         status.active = false;
+        status.mode = "inactive";
         status.reason = "engine action plan changed shape";
         return null;
       }
@@ -281,20 +286,20 @@ export function createGuard({
               status: "blocked",
               rule: decisions[index].ruleId,
               reason: decisions[index].reason,
+              auditPersisted: await record(decisions[index], requests[index]),
             });
-            await record(decisions[index], requests[index]);
           } else {
-            receipts.push({ action: plan[index].entry.ref, status: "not_started" });
-            if (WRITE_EFFECTS.has(requests[index].effect)) {
-              await record(decisions[index], requests[index]);
-            }
+            const persisted = await record(decisions[index], requests[index]);
+            receipts.push(persisted
+              ? { action: plan[index].entry.ref, status: "not_started", auditPersisted: true }
+              : { action: plan[index].entry.ref, status: "blocked", rule: "log-unavailable", reason: "The decision could not be saved to the audit ledger.", auditPersisted: false });
           }
         }
         return receipts;
       }
       for (let index = 0; index < requests.length; index += 1) {
-        if (WRITE_EFFECTS.has(requests[index].effect)) {
-          await record(decisions[index], requests[index]);
+        if (!await record(decisions[index], requests[index])) {
+          return [{ action: plan[index].entry.ref, status: "blocked", rule: "log-unavailable", reason: "The decision could not be saved to the audit ledger.", auditPersisted: false }];
         }
       }
       const receipts = await original.call(engine.actions, plan, confirm, invocationId);

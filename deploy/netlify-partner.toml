@@ -1,0 +1,7 @@
+[build]
+  command = "npm run build:partner"
+  publish = "dist-partner"
+
+[build.environment]
+  RASTRO_ORIGIN = "https://rastro.example"
+  PARTNER_ORIGIN = "https://partner.example"

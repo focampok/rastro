@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseHocon } from "../public/runtime/hocon.js";
 import { AgentNetwork, validateNetwork } from "../public/runtime/kernel.js";
+import { replaceOrigins } from "../scripts/origins.mjs";
 
 const root = new URL("../", import.meta.url);
 
@@ -10,11 +11,11 @@ function read(path) {
 }
 
 function readJson(path) {
-  return JSON.parse(read(path));
+  return JSON.parse(replaceOrigins(read(path), { RASTRO_ORIGIN: "http://localhost:5173", PARTNER_ORIGIN: "http://localhost:5174" }));
 }
 
 function loadNetwork(manifest, networkPath) {
-  const config = parseHocon(read(networkPath));
+  const config = parseHocon(replaceOrigins(read(networkPath), { RASTRO_ORIGIN: "http://localhost:5173", PARTNER_ORIGIN: "http://localhost:5174" }));
   const network = new AgentNetwork(config, manifest.networks[0].name);
   return { config, network, validation: validateNetwork(network) };
 }
@@ -131,13 +132,13 @@ describe("partner origin conformance assets", () => {
   const manifest = readJson("partner/public/agent-manifest.json");
   const { config, network, validation } = loadNetwork(
     manifest,
-    "partner/public/partner.network.json",
+    "partner/public/partner_archive.network.json",
   );
 
   it("publishes its own network from its own origin", () => {
     expect(manifest.networks[0].name).toBe("partner_archive");
     expect(manifest.networks[0].front_man).toBe("partner_desk");
-    expect(manifest.networks[0].hocon).toBe("./partner.network.json");
+    expect(manifest.networks[0].hocon).toBe("./partner_archive.network.json");
     expect(manifest.allowed_peers).toContain("http://localhost:5173");
   });
 

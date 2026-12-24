@@ -121,7 +121,7 @@ function permissionOf(event, siteHost) {
   if (event.toolKind) parts.push(`toolKind=${event.toolKind}`);
   if (event.decision) parts.push(`decision=${event.decision}`);
   const peer = peerHostFor(event, siteHost);
-  if (peer) parts.push("executed-in-caller-browser; not-signed-by-peer");
+  if (peer && ["agent", "tool"].includes(event.kind)) parts.push("peer-interaction; observed-in-caller-browser");
   return sanitizeText(parts.join("; ") || "unspecified", 400);
 }
 
@@ -219,7 +219,7 @@ export async function appendToStore(store, record, fields) {
       try {
         await store.addEntry(entry);
       } catch (error) {
-        if (attempt === 0 && /duplicate/i.test(String(error?.message || error))) continue;
+        if (attempt === 0 && (error?.name === "ConstraintError" || /duplicate/i.test(String(error?.message || error)))) continue;
         throw error;
       }
       fresh.seq = seq + 1;

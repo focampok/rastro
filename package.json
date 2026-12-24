@@ -13,6 +13,7 @@
     "build": "vite build",
     "prebuild:partner": "npm run sync:core",
     "build:partner": "vite build --config partner/vite.config.js",
+    "build:prod-example": "node scripts/build-prod-example.mjs",
     "preview": "vite preview",
     "prepreview:partner": "npm run sync:core",
     "preview:partner": "vite preview --config partner/vite.config.js",

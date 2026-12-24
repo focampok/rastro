@@ -25,7 +25,7 @@
       "id": "allow-lookup-record",
       "action": "lookup_record",
       "effects": ["read"],
-      "peers": ["http://localhost:5174"],
+      "peers": ["__PARTNER_ORIGIN__"],
       "from": "outbound",
       "allow": true,
       "reason": "simulated read from the partner archive"
@@ -34,7 +34,7 @@
       "id": "allow-witness-outbound",
       "action": "rastro_witness",
       "effects": ["write"],
-      "peers": ["http://localhost:5174"],
+      "peers": ["__PARTNER_ORIGIN__"],
       "from": "outbound",
       "allow": true,
       "reason": "signed receipt exchange with the partner"
@@ -43,7 +43,7 @@
       "id": "allow-witness-inbound",
       "action": "rastro_witness",
       "effects": ["write"],
-      "peers": ["http://localhost:5174"],
+      "peers": ["__PARTNER_ORIGIN__"],
       "from": "inbound",
       "allow": true,
       "reason": "the partner may anchor a signed receipt on this origin"
@@ -52,7 +52,7 @@
       "id": "deny-partner-writes",
       "action": "*",
       "effects": ["write", "irreversible"],
-      "peers": ["http://localhost:5174"],
+      "peers": ["__PARTNER_ORIGIN__"],
       "from": "outbound",
       "allow": false,
       "except": ["rastro_witness"],

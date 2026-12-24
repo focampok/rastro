@@ -29,7 +29,7 @@ import { isReceipt, receiptId, verifyReceipt } from "./receipts.js";
 const encoder = new TextEncoder();
 
 function failure(kind, reason, extra = {}) {
-  return { ok: false, kind, reason, ...extra };
+  return { ok: false, kind, code: kind, params: extra, reason, ...extra };
 }
 
 async function verifyAgent(agent, lastSeen) {
@@ -339,7 +339,7 @@ export async function verifyDocuments(documents, { lastSeen = new Map(), anchors
       }
     }
 
-    verifiedReceipts.push(receipt);
+    if (checks.issuerHead !== false && checks.seenHead !== false) verifiedReceipts.push(receipt);
     receiptResults.push({
       ok: checks.issuerHead !== false && checks.seenHead !== false,
       id: verified.id,

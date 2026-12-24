@@ -1,4 +1,6 @@
 import { defineConfig } from "vite";
+import { originsPlugin } from "./scripts/origins.mjs";
+import { resolve } from "node:path";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -8,6 +10,7 @@ const corsHeaders = {
 };
 
 export default defineConfig({
+  plugins: [originsPlugin(process.cwd(), resolve(process.cwd(), "public"))],
   // Origen Rastro (sitio principal): http://localhost:5173
   server: {
     port: 5173,
@@ -20,6 +23,7 @@ export default defineConfig({
     headers: corsHeaders,
   },
   build: {
+    outDir: process.env.RASTRO_OUT_DIR || "dist",
     rollupOptions: {
       input: {
         main: "index.html",

@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
+import { originsPlugin } from "../scripts/origins.mjs";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const publicDir = fileURLToPath(new URL("./public", import.meta.url));
@@ -13,6 +14,7 @@ const corsHeaders = {
 };
 
 export default defineConfig({
+  plugins: [originsPlugin(root, publicDir)],
   // Origen par (sitio de demostración): http://localhost:5174
   root,
   publicDir,
@@ -27,7 +29,7 @@ export default defineConfig({
     headers: corsHeaders,
   },
   build: {
-    outDir: resolve(root, "../dist-partner"),
+    outDir: resolve(root, process.env.PARTNER_OUT_DIR || "../dist-partner"),
     emptyOutDir: true,
   },
 });

@@ -25,12 +25,12 @@
     "byok_router": "https://api.otari.ai/api/v1"
   },
   "allowed_peers": [
-    "http://localhost:5174"
+    "__PARTNER_ORIGIN__"
   ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Solo la red del par local en http://localhost:5174."
+    "note": "Solo la red del par local en __PARTNER_ORIGIN__."
   },
   "deployment": {
     "mode": "static",

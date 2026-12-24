@@ -211,12 +211,19 @@ function renderResult(result, storeError, saved) {
         "muted",
       ),
     );
-    container.append(message(t("verifier.internalLimit"), "muted"));
+    const primary = result.coverage?.[0];
+    if (primary && primary.protectedTo >= 0) {
+      container.append(message(t("verifier.strong"), "verify-strength"));
+      container.append(message(t("verifier.strongLimit", { seq: primary.protectedTo }), "muted"));
+    } else {
+      container.append(message(t("verifier.bounded"), "verify-strength"));
+      container.append(message(t("verifier.internalLimit"), "muted"));
+    }
   } else {
     const first = result.firstBreak;
     const title = document.createElement("p");
     const strong = document.createElement("strong");
-    strong.textContent = t("verifier.invalid", { reason: first?.reason || "unknown" });
+    strong.textContent = t("verifier.invalid", { reason: t(`verifier.reason.${first?.code || first?.kind || "format"}`) });
     title.append(strong);
     container.append(title);
 
@@ -379,7 +386,7 @@ function renderReceipt(receiptResult) {
   if (receiptResult.error) detail.textContent = receiptResult.error;
   else {
     const checks = receiptResult.checks || {};
-    detail.textContent = `issuer head: ${checks.issuerHead === null ? "—" : checks.issuerHead ? "ok" : "bad"} · seen head: ${checks.seenHead === null ? "—" : checks.seenHead ? "ok" : "bad"}`;
+    detail.textContent = `${t("verifier.issuerHead")}: ${checks.issuerHead === null ? "—" : checks.issuerHead ? "ok" : "bad"} · ${t("verifier.seenHead")}: ${checks.seenHead === null ? "—" : checks.seenHead ? "ok" : "bad"}`;
   }
   item.append(issuer, verdict, detail);
   return item;
@@ -473,12 +480,24 @@ function copyButton(value, label) {
   button.setAttribute("aria-label", label);
   button.addEventListener("click", async () => {
     const copied = await copyText(value);
-    button.textContent = copied ? t("ledger.copied") : "—";
+    button.textContent = copied ? t("ledger.copied") : t("ledger.copyFailed");
+    if (!copied) selectCopyValue(value);
     setTimeout(() => {
       button.textContent = t("ledger.copy");
     }, 1200);
   });
   return button;
+}
+
+function selectCopyValue(value) {
+  const area = document.createElement("textarea");
+  area.value = value;
+  area.setAttribute("aria-label", t("ledger.copyFailed"));
+  area.style.width = "100%";
+  area.style.minHeight = "3rem";
+  document.body.append(area);
+  area.focus();
+  area.select();
 }
 
 async function copyText(value) {

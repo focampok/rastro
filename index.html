@@ -33,9 +33,11 @@
         <p class="eyebrow" data-i18n="hero.eyebrow"></p>
         <h1 data-i18n="hero.title"></h1>
         <p class="lead" data-i18n="hero.lead"></p>
+        <p class="hero-difference" data-i18n="hero.difference"></p>
         <div class="hero-actions">
           <a class="button" href="#demo" data-i18n="hero.ctaChat"></a>
           <a class="button secondary" href="/verifier.html" data-i18n="hero.ctaVerify"></a>
+          <button id="hero-report-btn" class="button secondary" type="button" data-i18n="hero.ctaReport"></button>
         </div>
         <ul class="badges" role="list">
           <li data-i18n="hero.badge1"></li>
@@ -64,6 +66,7 @@
 
           <div class="ledger-actions">
             <button id="export-btn" type="button" class="button small" data-i18n="ledger.export"></button>
+            <button id="evidence-report-btn" type="button" class="button small secondary" data-i18n="report.generate"></button>
             <button id="peer-btn" type="button" class="button small secondary" data-i18n="ledger.peer"></button>
             <button id="tamper-btn" type="button" class="button small danger" data-i18n="ledger.tamper"></button>
             <button id="restore-btn" type="button" class="button small secondary" hidden data-i18n="ledger.restore"></button>
@@ -97,9 +100,11 @@
         <article id="guard" class="card">
           <div class="card-head">
             <h2 data-i18n="guard.title"></h2>
+            <span class="tag" data-i18n="common.simulated"></span>
             <span id="guard-badge" class="tag"></span>
           </div>
           <p class="muted" data-i18n="guard.note"></p>
+          <p class="muted" data-i18n="guard.harness"></p>
           <p id="guard-status" class="status" role="status" aria-live="polite" data-i18n="guard.loading"></p>
           <div class="ledger-actions">
             <button id="guard-read" class="button small secondary" type="button" data-i18n="guard.testRead"></button>

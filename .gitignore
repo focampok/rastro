@@ -4,6 +4,8 @@ node_modules/
 # Build y artefactos
 dist/
 dist-partner/
+dist-example/
+dist-partner-example/
 coverage/
 
 # Copia generada del núcleo para el origen par (npm run sync:core)

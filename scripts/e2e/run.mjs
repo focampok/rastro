@@ -94,8 +94,13 @@ async function connect(target) {
   sockets.push(ws);
   let nextId = 0;
   const pending = new Map();
+  const diagnostics = [];
   ws.addEventListener("message", (event) => {
     const message = JSON.parse(event.data);
+    if (message.method === "Runtime.exceptionThrown" || message.method === "Runtime.consoleAPICalled") {
+      diagnostics.push(message.method === "Runtime.exceptionThrown" ? message.params.exceptionDetails.text : message.params.args?.map((arg) => arg.value || arg.description).join(" "));
+      if (diagnostics.length > 20) diagnostics.shift();
+    }
     if (message.id && pending.has(message.id)) {
       pending.get(message.id)(message);
       pending.delete(message.id);
@@ -112,7 +117,7 @@ async function connect(target) {
       send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }),
       new Promise((resolve) => setTimeout(() => resolve({ timeout: true }), timeoutMs)),
     ]);
-    if (response.timeout) throw new Error(`CDP evaluation timed out: ${expression.slice(0, 120)}`);
+    if (response.timeout) throw new Error(`CDP evaluation timed out: ${expression.slice(0, 120)}; browser diagnostics: ${diagnostics.join(" | ")}`);
     if (response.result?.exceptionDetails) {
       throw new Error(
         response.result.exceptionDetails.exception?.description ||
@@ -218,7 +223,7 @@ async function main() {
   })`);
   const bootState = JSON.parse(boot);
   assert(bootState.nsweb && bootState.rastro, "runtime or Rastro API did not load");
-  assert(bootState.badge === "on", `guard is not active: ${bootState.guard}`);
+  assert(/activa|active/i.test(bootState.badge), `guard is not active: ${bootState.guard}`);
 
   log("running a mock turn");
   await mainPage.evaluate(`(async () => {
@@ -260,6 +265,13 @@ async function main() {
   );
   assert(decisions.includes("action blocked release_record"), "missing blocked release_record entry");
   assert(decisions.includes("action blocked simulate_purge_ledger"), "missing blocked purge entry");
+
+  log("testing audit failure fails closed");
+  await mainPage.evaluate(`window.__rastro.store.__originalAddEntry = window.__rastro.store.addEntry.bind(window.__rastro.store); window.__rastro.store.addEntry = async () => { const error = new Error("simulated quota failure"); error.name = "QuotaExceededError"; throw error; }; document.getElementById("guard-write").click()`);
+  await wait(1200);
+  const auditFailure = await mainPage.evaluate(`document.getElementById("guard-result").textContent`);
+  assert(auditFailure.includes("log-unavailable"), `write was not blocked when the audit store failed: ${auditFailure}`);
+  await mainPage.evaluate(`window.__rastro.store.addEntry = window.__rastro.store.__originalAddEntry`);
 
   log("exchanging witness receipts");
   await mainPage.evaluate(`document.getElementById("witness-btn").click()`);
@@ -317,8 +329,10 @@ async function main() {
   await navigate(mainPage, `${ORIGIN_A}/verifier.html`, 4000);
   const aResult = JSON.parse(await verifyDocuments(mainPage, [a]));
   assert(aResult.state === "ok", `A alone did not verify: ${aResult.text}`);
+  assert(/internally valid \(no cross-origin witness\)|internamente válida \(sin testigo cruzado\)/i.test(aResult.text), `A alone did not show bounded verification: ${aResult.text}`);
   const abResult = JSON.parse(await verifyDocuments(mainPage, [a, b]));
   assert(abResult.state === "ok", `A+B did not verify: ${abResult.text}`);
+  assert(/verified with cross-origin witness|verificada con testigo cruzado/i.test(abResult.text), `A+B did not show strong verification: ${abResult.text}`);
 
   log("rewriting A and checking the witness");
   await mainPage.evaluate(`window.confirm = () => true; document.getElementById("reset-seen-btn").click()`);
@@ -337,12 +351,21 @@ async function main() {
   await wait(800);
   const a2Result = JSON.parse(await verifyDocuments(mainPage, [a2]));
   assert(a2Result.state === "ok", `A2 alone should be internally valid: ${a2Result.text}`);
+  assert(/internally valid \(no cross-origin witness\)|internamente válida \(sin testigo cruzado\)/i.test(a2Result.text), `A2 alone did not show bounded verification: ${a2Result.text}`);
   const a2bResult = JSON.parse(await verifyDocuments(mainPage, [a2, b]));
   assert(a2bResult.state === "bad", "A2+B should be red");
   assert(
     /witness|testigo/i.test(a2bResult.text) && a2bResult.text.includes("http://localhost:5174"),
     `A2+B did not name the partner witness: ${a2bResult.text}`,
   );
+
+  log("testing inactive guard presentation");
+  await navigate(mainPage, `${ORIGIN_A}/`, 7000);
+  await mainPage.evaluate(`window.__rastro.guard.installEngine(window.__nsweb.engine); window.__nsweb.engine.actions.execute({}, async () => true, "invalid-plan")`);
+  await mainPage.evaluate(`document.getElementById("guard-read").click()`);
+  await wait(700);
+  const inactive = JSON.parse(await mainPage.evaluate(`JSON.stringify({mode: window.__rastro.guard.status.mode, message: document.getElementById("guard-status").textContent, guardDisabled: document.getElementById("guard-read").disabled, witnessDisabled: document.getElementById("witness-btn").disabled})`));
+  assert(inactive.mode === "inactive" && inactive.guardDisabled && inactive.witnessDisabled && /No action runs through the engine|No se ejecuta ninguna acción a través del motor/i.test(inactive.message), `inactive state did not match controls and copy: ${JSON.stringify(inactive)}`);
 
   log("PASS: boot, guard, receipts, exports, verifier and witness rewrite");
   log(

@@ -23,7 +23,7 @@
         "read"
       ],
       "peers": [
-        "http://localhost:5173"
+        "__RASTRO_ORIGIN__"
       ],
       "from": "inbound",
       "allow": true,
@@ -36,7 +36,7 @@
         "write"
       ],
       "peers": [
-        "http://localhost:5173"
+        "__RASTRO_ORIGIN__"
       ],
       "from": "inbound",
       "allow": true,
@@ -50,7 +50,7 @@
         "irreversible"
       ],
       "peers": [
-        "http://localhost:5173"
+        "__RASTRO_ORIGIN__"
       ],
       "from": "inbound",
       "allow": false,

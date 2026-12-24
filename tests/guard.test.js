@@ -1,21 +1,24 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { replaceOrigins } from "../scripts/origins.mjs";
 import { ActionRegistry } from "../public/runtime/actions.js";
 import {
   createGuard,
   createMemoryStore,
   decide,
   ensureAgentIdentity,
+  loadPolicy,
 } from "../public/rastro-core/index.js";
 
 const SITE = "http://localhost:5173";
 const PARTNER = "http://localhost:5174";
-const manifest = JSON.parse(readFileSync("public/agent-manifest.json", "utf8"));
-const policy = JSON.parse(readFileSync("public/rastro-policy.json", "utf8"));
+const origins = { RASTRO_ORIGIN: SITE, PARTNER_ORIGIN: PARTNER };
+const manifest = JSON.parse(replaceOrigins(readFileSync("public/agent-manifest.json", "utf8"), origins));
+const policy = JSON.parse(replaceOrigins(readFileSync("public/rastro-policy.json", "utf8"), origins));
 const partnerManifest = JSON.parse(
-  readFileSync("partner/public/agent-manifest.json", "utf8"),
+  replaceOrigins(readFileSync("partner/public/agent-manifest.json", "utf8"), origins),
 );
-const partnerPolicy = JSON.parse(readFileSync("partner/public/rastro-policy.json", "utf8"));
+const partnerPolicy = JSON.parse(replaceOrigins(readFileSync("partner/public/rastro-policy.json", "utf8"), origins));
 
 function request(overrides = {}) {
   return {
@@ -187,14 +190,24 @@ describe("permission decision", () => {
     expect(inbound({ action: "release_record", effect: "write" }).allow).toBe(false);
   });
 
-  it("honors a synthetic default-allow policy", () => {
+  it("rejects any policy whose default is not deny", () => {
     const result = decide(request({ action: "unmatched" }), {
       manifest,
       policy: { version: 1, default: "allow", rules: [] },
       siteOrigin: SITE,
     });
-    expect(result.allow).toBe(true);
-    expect(result.ruleId).toBe("default-allow");
+    expect(result.allow).toBe(false);
+    expect(result.ruleId).toBe("no-policy");
+  });
+
+  it("rejects an invalid default while loading the public policy", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () => new Response(JSON.stringify({ default: "allow", rules: [] }), { status: 200 });
+    try {
+      const loaded = await loadPolicy("/rastro-policy.json");
+      expect(loaded.policy).toBeNull();
+      expect(loaded.error).toContain("default must be deny");
+    } finally { globalThis.fetch = originalFetch; }
   });
 });
 
@@ -339,5 +352,52 @@ describe("engine guard (layer 2)", () => {
       agentNames: ["rastro_desk"],
     });
     expect(guard2.installEngine({ actions: { execute: 42 } })).toBe(false);
+    expect(guard2.status.mode).toBe("inactive");
+  });
+
+  it("marks a changed plan inactive and denies later calls", async () => {
+    const { guard, registry } = await setup();
+    expect(await registry.execute({}, async () => true, "bad-plan")).toBeNull();
+    expect(guard.status.mode).toBe("inactive");
+    const spy = { executed: 0 };
+    const ref = register(registry, { name: "get_ledger_state", effect: "read" }, spy);
+    const receipts = await registry.execute(registry.prepare({ kind: "action", action: ref, arguments: {} }), async () => true, "later-plan");
+    expect(receipts[0].status).toBe("blocked");
+    expect(spy.executed).toBe(0);
+  });
+
+  it("fails closed when persistence fails, then recovers when the store works", async () => {
+    const { store, guard, registry } = await setup();
+    const originalAdd = store.addEntry.bind(store);
+    store.addEntry = async () => { const error = new Error("quota exceeded"); error.name = "QuotaExceededError"; throw error; };
+    const spy = { executed: 0 };
+    const ref = register(registry, { name: "simulate_archive_request", effect: "write" }, spy);
+    let receipts = await registry.execute(registry.prepare({ kind: "action", action: ref, arguments: {} }), async () => true, "quota");
+    expect(receipts[0]).toMatchObject({ status: "blocked", rule: "log-unavailable", auditPersisted: false });
+    expect(spy.executed).toBe(0);
+    const deniedRef = register(registry, { name: "release_record", effect: "write", base: PARTNER, network: "partner_archive" }, spy);
+    receipts = await registry.execute(registry.prepare({ kind: "action", action: deniedRef, arguments: {} }), async () => true, "denied-quota");
+    expect(receipts[0]).toMatchObject({ status: "blocked", auditPersisted: false });
+    store.addEntry = originalAdd;
+    receipts = await registry.execute(registry.prepare({ kind: "action", action: ref, arguments: {} }), async () => true, "recovered");
+    expect(receipts[0].status).toBe("succeeded");
+    expect(spy.executed).toBe(1);
+  });
+
+  it("wrapExecute guards local, inbound and witness calls and fails closed without a policy", async () => {
+    const store = createMemoryStore();
+    await ensureAgentIdentity(store, "partner_archive", "partner_desk");
+    const guard = createGuard({ manifest: partnerManifest, policy: partnerPolicy, siteOrigin: PARTNER, store, network: "partner_archive", frontMan: "partner_desk" });
+    let executed = 0;
+    const local = guard.wrapExecute(async () => { executed += 1; return { ok: true }; }, { name: "lookup_record", effect: "read" });
+    expect((await local({})).ok).toBe(true);
+    const denied = guard.wrapExecute(async () => { executed += 1; }, { name: "release_record", effect: "write" });
+    expect((await denied({}, { callerOrigin: SITE })).blocked).toBe(true);
+    const witness = guard.wrapExecute(async () => { executed += 1; return { ok: true }; }, { name: "rastro_witness", effect: "write" });
+    expect((await witness({}, { callerOrigin: SITE })).ok).toBe(true);
+    const noPolicy = createGuard({ manifest: partnerManifest, policy: null, siteOrigin: PARTNER, store, network: "partner_archive", frontMan: "partner_desk" });
+    expect(noPolicy.status.mode).toBe("deny-all");
+    expect((await noPolicy.wrapExecute(async () => { executed += 1; }, { name: "lookup_record", effect: "read" })({})).blocked).toBe(true);
+    expect(executed).toBe(2);
   });
 });

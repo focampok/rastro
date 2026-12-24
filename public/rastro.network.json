@@ -13,7 +13,7 @@
   },
   "max_steps": 8,
   "link_labels": {
-    "http://localhost:5174/partner_archive": "Archivo Par (simulado)"
+    "__PARTNER_ORIGIN__/partner_archive": "Archivo Par (simulado)"
   },
   "commondefs": {
     "replacement_strings": {
@@ -44,7 +44,7 @@
       "tools": [
         "rastro_clerk",
         "website_get_ledger_state",
-        "http://localhost:5174/partner_archive"
+        "__PARTNER_ORIGIN__/partner_archive"
       ]
     },
     {

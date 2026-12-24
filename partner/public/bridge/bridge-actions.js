@@ -9,7 +9,7 @@ import {
   receiveWitness,
 } from "../rastro-core/index.js";
 
-const RASTRO_ORIGIN = "http://localhost:5173";
+const RASTRO_ORIGIN = "__RASTRO_ORIGIN__";
 const CALLERS = [RASTRO_ORIGIN];
 
 async function buildGuard() {

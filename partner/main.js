@@ -25,6 +25,8 @@ const STRINGS = {
     "partner.exported": "Bitácora del par exportada.",
     "partner.guard": "Guardia: {status} · política {hash}",
     "partner.guardOff": "Guardia inactiva ({reason})",
+    "partner.guardActive": "activa",
+    "partner.guardDenyAll": "denegar todo",
     "partner.footNote":
       "Todos los datos son simulados. No hay backend propio ni servicios de terceros.",
     "partner.col.seq": "#",
@@ -33,6 +35,7 @@ const STRINGS = {
     "partner.col.hash": "Hash",
     "partner.copy": "Copiar",
     "partner.copied": "Copiado",
+    "partner.copyFailed": "No se pudo copiar; valor seleccionado",
     "partner.scrollHint":
       "El texto se ajusta. Desliza horizontalmente si no cabe. did:key y hashes van abreviados; Copiar entrega el valor completo.",
   },
@@ -60,6 +63,8 @@ const STRINGS = {
     "partner.exported": "Partner ledger exported.",
     "partner.guard": "Guard: {status} · policy {hash}",
     "partner.guardOff": "Guard inactive ({reason})",
+    "partner.guardActive": "active",
+    "partner.guardDenyAll": "deny all",
     "partner.footNote":
       "All data is simulated. No own backend and no third-party services.",
     "partner.col.seq": "#",
@@ -68,6 +73,7 @@ const STRINGS = {
     "partner.col.hash": "Hash",
     "partner.copy": "Copy",
     "partner.copied": "Copied",
+    "partner.copyFailed": "Could not copy; value selected",
     "partner.scrollHint":
       "Text wraps. Scroll horizontally if it still does not fit. did:key and hashes are shortened; Copy gives the full value.",
   },
@@ -239,12 +245,11 @@ function renderGuard() {
     guardElement.textContent = "";
     return;
   }
-  guardElement.textContent = guard.status.active
-    ? t("partner.guard", {
-        status: guard.status.policyLoaded ? "on" : "deny-all",
-        hash: guard.status.policyHash ? `${guard.status.policyHash.slice(0, 12)}…` : "—",
-      })
-    : t("partner.guardOff", { reason: guard.status.reason || "no policy" });
+  guardElement.textContent = guard.status.mode === "active"
+    ? t("partner.guard", { status: t("partner.guardActive"), hash: guard.status.policyHash ? `${guard.status.policyHash.slice(0, 12)}…` : "—" })
+    : guard.status.mode === "deny-all"
+      ? t("partner.guard", { status: t("partner.guardDenyAll"), hash: guard.status.policyHash ? `${guard.status.policyHash.slice(0, 12)}…` : "—" })
+      : t("partner.guardOff", { reason: guard.status.reason || "no policy" });
 }
 
 async function renderLedger() {
@@ -356,17 +361,40 @@ function copyButton(value) {
   button.className = "copy-btn";
   button.textContent = t("partner.copy");
   button.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(value);
+    if (await copyText(value)) {
       button.textContent = t("partner.copied");
       setTimeout(() => {
         button.textContent = t("partner.copy");
       }, 1200);
-    } catch {
-      button.textContent = "—";
+    } else {
+      button.textContent = t("partner.copyFailed");
+      const area = document.createElement("textarea");
+      area.value = value;
+      area.setAttribute("aria-label", t("partner.copyFailed"));
+      area.style.width = "100%";
+      document.body.append(area);
+      area.focus();
+      area.select();
     }
   });
   return button;
+}
+
+async function copyText(value) {
+  try { await navigator.clipboard.writeText(value); return true; } catch {
+    try {
+      const area = document.createElement("textarea");
+      area.value = value;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.append(area);
+      area.select();
+      const copied = document.execCommand("copy");
+      area.remove();
+      return copied;
+    } catch { return false; }
+  }
 }
 
 function cell(text, className = "", title = "", copyable = false) {

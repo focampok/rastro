@@ -14,9 +14,11 @@ const STRINGS = {
     "hero.eyebrow": "Open Agentic Web Challenge · demostración",
     "hero.title": "Trazabilidad verificable para decisiones de agentes",
     "hero.lead":
-      "Rastro registra qué decidió un agente, con qué permiso, qué referencia de dato usó y por qué. Cada entrada se firma y se enlaza a la anterior; el verificador detecta cualquier alteración. Todo vive en tu navegador.",
+      "Los registros de decisiones de agentes los puede reescribir su propio dueño. Rastro crea una identidad did:key por agente con llave no extraíble, firma y enlaza las entradas, y deja que otro origen atestigüe el último hash.",
+    "hero.difference": "Una cadena local sola no detecta una reescritura re-firmada. El recibo guardado en el otro origen sí la delata. Un verificador independiente revisa las bitácoras; una guardia de dos capas deniega por defecto.",
     "hero.ctaChat": "Probar el agente",
     "hero.ctaVerify": "Abrir el verificador",
+    "hero.ctaReport": "Reporte de evidencia",
     "hero.badge1": "Sin servidor propio",
     "hero.badge2": "Firmas Ed25519",
     "hero.badge3": "A prueba de alteraciones",
@@ -46,9 +48,11 @@ const STRINGS = {
     "ledger.col.hash": "Hash",
     "ledger.whyMissing": "no consta en la traza",
     "ledger.export": "Exportar bitácora",
+    "report.generate": "Generar reporte de evidencia",
+    "report.ready": "Reporte JSON y Markdown descargado.",
     "ledger.peer": "Cargar red del par",
     "ledger.peerConfirm":
-      "Esto contactará http://localhost:5174 y cargará su red simulada. La interacción quedará en la bitácora. ¿Continuar?",
+      "Esto contactará __PARTNER_ORIGIN__ y cargará su red simulada. La interacción quedará en la bitácora. ¿Continuar?",
     "ledger.peerOk": "Red del par cargada. La interacción quedó registrada.",
     "ledger.peerError":
       "No se pudo cargar la red del par: {error}. ¿Está corriendo npm run dev:partner?",
@@ -100,6 +104,18 @@ const STRINGS = {
     "verifier.valid": "Válida: {agents} agentes y {entries} entradas verificadas.",
     "verifier.internalLimit":
       "Internamente válida: la cadena y las firmas cuadran. Un verde sin el recibo del otro origen no descubre una reescritura re-firmada. Lo posterior al último recibo no tiene testigo.",
+    "verifier.strong": "Verificada con testigo cruzado",
+    "verifier.strongLimit": "La cobertura del testigo cruzado llega hasta seq {seq}. Las entradas posteriores no tienen testigo.",
+    "verifier.bounded": "Internamente válida (sin testigo cruzado)",
+    "verifier.reason.format": "Documento no válido o no compatible.",
+    "verifier.reason.agent": "La identidad del agente o la llave pública no es válida.",
+    "verifier.reason.entry": "Falló la secuencia, el hash, la cadena o la firma de una entrada.",
+    "verifier.reason.head": "La cabeza declarada no coincide con las entradas.",
+    "verifier.reason.rewrite": "La bitácora no contiene un head visto previamente.",
+    "verifier.reason.witness": "El head declarado por un testigo no coincide con la bitácora cargada.",
+    "verifier.reason.receipt": "El recibo de testigo no es válido.",
+    "verifier.issuerHead": "head del emisor",
+    "verifier.seenHead": "head observado",
     "verifier.entriesTitle": "Entradas de {did}",
     "verifier.invalid": "Inválida: {reason}",
     "verifier.breakAt": "Primera rotura: entrada {index} del agente {did} (seq {seq}).",
@@ -131,6 +147,7 @@ const STRINGS = {
 
     "ledger.copy": "Copiar",
     "ledger.copied": "Copiado",
+    "ledger.copyFailed": "No se pudo copiar; valor seleccionado",
     "ledger.copyDid": "Copiar did:key completo",
     "ledger.copyHash": "Copiar hash completo",
     "ledger.scrollHint":
@@ -161,9 +178,14 @@ const STRINGS = {
 
     "guard.title": "Guardia de permisos",
     "guard.note": "La política pública decide antes de ejecutar. Un deny gana; sin coincidencia, deny. Si la política no carga, todo se deniega.",
+    "guard.harness": "Arnés de prueba: estos botones confirman automáticamente y muestran la decisión del guardia.",
     "guard.policy": "Política cargada · sha256:{hash}",
     "guard.policyOff": "Política no disponible: deny-all ({error})",
-    "guard.inactive": "Guardia inactiva: {reason}. Las acciones están deshabilitadas.",
+    "guard.inactive": "Guardia inactiva: {reason}. No se ejecuta ninguna acción a través del motor; los controles de acción protegidos por él están deshabilitados.",
+    "guard.badgeOn": "activa",
+    "guard.badgeOff": "inactiva",
+    "guard.auditMissing": "Decisión bloqueada; no quedó guardada en la bitácora.",
+    "guard.auditNotPersisted": "bloqueo no registrado",
     "guard.testRead": "Probar lectura local permitida",
     "guard.testWrite": "Probar escritura local permitida",
     "guard.testPartnerWrite": "Probar escritura al par (denegada)",
@@ -204,9 +226,11 @@ const STRINGS = {
     "hero.eyebrow": "Open Agentic Web Challenge · demo",
     "hero.title": "Verifiable traceability for agent decisions",
     "hero.lead":
-      "Rastro records what an agent decided, under which permission, which data reference it used and why. Every entry is signed and linked to the previous one; the verifier detects any alteration. Everything runs in your browser.",
+      "The owner of an agent's decision logs can rewrite them. Rastro gives each agent a did:key identity with a non-extractable key, signs and links entries, and lets another origin witness the latest hash.",
+    "hero.difference": "A local chain alone cannot detect a re-signed rewrite. The receipt held by the other origin exposes it. An independent verifier checks the ledgers; a two-layer permission guard denies by default.",
     "hero.ctaChat": "Try the agent",
     "hero.ctaVerify": "Open the verifier",
+    "hero.ctaReport": "Evidence report",
     "hero.badge1": "No own server",
     "hero.badge2": "Ed25519 signatures",
     "hero.badge3": "Tamper-evident",
@@ -236,9 +260,11 @@ const STRINGS = {
     "ledger.col.hash": "Hash",
     "ledger.whyMissing": "not provided by trace",
     "ledger.export": "Export ledger",
+    "report.generate": "Generate evidence report",
+    "report.ready": "JSON and Markdown reports downloaded.",
     "ledger.peer": "Load partner network",
     "ledger.peerConfirm":
-      "This will contact http://localhost:5174 and load its simulated network. The interaction will be recorded in the ledger. Continue?",
+      "This will contact __PARTNER_ORIGIN__ and load its simulated network. The interaction will be recorded in the ledger. Continue?",
     "ledger.peerOk": "Partner network loaded. The interaction was recorded.",
     "ledger.peerError":
       "The partner network could not be loaded: {error}. Is npm run dev:partner running?",
@@ -290,6 +316,18 @@ const STRINGS = {
     "verifier.valid": "Valid: {agents} agents and {entries} entries verified.",
     "verifier.internalLimit":
       "Internally valid: the chain and the signatures match. A green result without the other origin's receipt does not expose a re-signed rewrite. Entries after the last receipt have no witness.",
+    "verifier.strong": "Verified with cross-origin witness",
+    "verifier.strongLimit": "Cross-origin witness coverage reaches seq {seq}. Later entries have no witness.",
+    "verifier.bounded": "Internally valid (no cross-origin witness)",
+    "verifier.reason.format": "Unsupported or malformed document.",
+    "verifier.reason.agent": "An agent identity or public key is invalid.",
+    "verifier.reason.entry": "A ledger entry failed its sequence, hash, chain, or signature check.",
+    "verifier.reason.head": "The declared ledger head does not match its entries.",
+    "verifier.reason.rewrite": "The ledger does not contain a previously seen head.",
+    "verifier.reason.witness": "A cross-origin witness head does not match the loaded ledger.",
+    "verifier.reason.receipt": "A witness receipt is invalid.",
+    "verifier.issuerHead": "issuer head",
+    "verifier.seenHead": "seen head",
     "verifier.entriesTitle": "Entries for {did}",
     "verifier.invalid": "Invalid: {reason}",
     "verifier.breakAt": "First break: entry {index} of agent {did} (seq {seq}).",
@@ -321,6 +359,7 @@ const STRINGS = {
 
     "ledger.copy": "Copy",
     "ledger.copied": "Copied",
+    "ledger.copyFailed": "Could not copy; value selected",
     "ledger.copyDid": "Copy full did:key",
     "ledger.copyHash": "Copy full hash",
     "ledger.scrollHint":
@@ -351,9 +390,14 @@ const STRINGS = {
 
     "guard.title": "Permission guard",
     "guard.note": "The public policy decides before execution. A deny wins; no match means deny. If the policy does not load, everything is denied.",
+    "guard.harness": "Test harness: these buttons automatically confirm and show the guard decision.",
     "guard.policy": "Policy loaded · sha256:{hash}",
     "guard.policyOff": "Policy unavailable: deny-all ({error})",
-    "guard.inactive": "Guard inactive: {reason}. Actions are disabled.",
+    "guard.inactive": "Guard inactive: {reason}. No action runs through the engine; its protected action controls are disabled.",
+    "guard.badgeOn": "active",
+    "guard.badgeOff": "inactive",
+    "guard.auditMissing": "Decision blocked; it was not saved to the ledger.",
+    "guard.auditNotPersisted": "block not recorded",
     "guard.testRead": "Test allowed local read",
     "guard.testWrite": "Test allowed local write",
     "guard.testPartnerWrite": "Test partner write (denied)",
@@ -384,6 +428,13 @@ const STRINGS = {
     "verifier.rewriteReason": "The current chain does not contain the seen head or the head declared by the witness.",
   },
 };
+
+export function translateVerifierReason(code, language = currentLanguage) {
+  const key = `verifier.reason.${code}`;
+  return (STRINGS[language] || STRINGS.es)[key] || STRINGS.es[key] || key;
+}
+
+export const VERIFIER_REASON_CODES = ["format", "agent", "entry", "head", "rewrite", "witness", "receipt"];
 
 let currentLanguage = "es";
 
