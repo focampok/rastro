@@ -63,6 +63,13 @@ npm run dev:partner  # origen par:   http://localhost:5174
 Abre <http://localhost:5173/>. El verificador está en
 <http://localhost:5173/verifier.html>. El par está en <http://localhost:5174/>.
 
+Los builds de desarrollo usan `RASTRO_ORIGIN=http://localhost:5173` y
+`PARTNER_ORIGIN=http://localhost:5174` por defecto. Para producción define ambas variables
+sin barra final, ruta ni query; los dos valores deben ser orígenes HTTPS distintos.
+`npm run build:prod-example` construye y comprueba ambos sitios con orígenes HTTPS de ejemplo.
+Los archivos `deploy/netlify-*.toml` preparan dos builds independientes; reemplaza los
+dominios de ejemplo en la configuración de cada sitio antes de usarla.
+
 La inferencia por defecto es `browser://mock`: no necesitas clave. El panel **⚙ AI model
 settings** del runtime (en inglés) permite configurar tu propia clave (BYOK). Rastro no
 la registra, no la traza, no la persiste y no la exporta.
@@ -105,8 +112,11 @@ Antes de las reglas, el origen tiene que ser `http(s)` y estar en `allowed_peers
 manifiesto publicado (o en modo `open` y fuera de `deny_origins`). Los orígenes que el
 runtime añade después de un enlace elegido por el visitante se ignoran.
 
-Si el gancho `engine.actions.execute` no está o el plan cambió de forma, la UI muestra
-**Guardia inactiva** y deshabilita las acciones. No hay ejecución sin guardia.
+Los estados son `active`, `deny-all` (política/manifiesto o bitácora no disponibles; la
+envoltura deniega) e `inactive` (no se instaló el gancho o el plan cambió de forma). En
+`inactive` no se ejecutan acciones por el motor y se deshabilitan los controles propios
+protegidos por él. Una escritura permitida cuyo registro no se pueda guardar se bloquea
+con `log-unavailable`; un bloqueo no persistido se muestra como tal.
 
 ### Pruebas y build
 
@@ -114,6 +124,7 @@ Si el gancho `engine.actions.execute` no está o el plan cambió de forma, la UI
 npm test             # Vitest, sin navegador: núcleo, recibos, guardia, canarios
 npm run build        # sitio principal en dist/
 npm run build:partner
+npm run build:prod-example # build parametrizado HTTPS y comprobación de marcadores
 npm run e2e          # Chrome headless por CDP; no forma parte de npm test
 npm run preview
 npm run preview:partner
@@ -122,6 +133,12 @@ npm run preview:partner
 `npm run e2e` arranca los dos servidores de desarrollo si no están arriba, abre Chrome
 headless y recorre arranque, guardia, intercambio de recibos, exports y la reescritura
 vista por el testigo. Hace falta Node 22+ y Google Chrome o Chromium.
+
+### Reporte de evidencia
+
+El botón **Generar reporte de evidencia** descarga JSON y Markdown desde los datos locales,
+los recibos y el resultado del verificador. Las correspondencias con EU AI Act art. 12 e
+ISO/IEC 42001 son técnicas y orientativas; no afirman cumplimiento.
 
 ### Estructura
 
@@ -145,15 +162,16 @@ Cada entrada: `did`, `seq`, `timestamp`, `what`, `permission`, `dataRef`, `why`,
 emisor, contraparte, hash de la interacción (nunca el texto), head, nonce, fecha y firma.
 
 Los spans de un agente del par que corren en el navegador de quien llama se anotan
-`peer:<host>` y `executed-in-caller-browser; not-signed-by-peer`. No se les atribuye una
-firma que el par no hizo.
+`peer:<host>` y `peer-interaction; observed-in-caller-browser` solo en spans `agent` y
+`tool`. Los eventos de red no se etiquetan como actividad firmada por el par.
 
 ### Conformidad y versiones
 
 - Spec: **MVP Profile 0.3** (18 nov 2026).
-- Repo de la spec al cerrar el hito 2: `HEAD` `59efd72` (20 dic 2026). El prompt partía de
-  `e648b7e`. El runtime se reemplazó entero desde ese `HEAD`; no se parcheó.
-- Hash agregado del runtime: `4a96486855b6408e7c2fc7cb7b39f3f4ff065bea5fc33fe9640da8a3dc9a6a8f`.
+- HEAD de upstream comprobado el 23 dic 2026: `287d599e180256b79786e30e5a435ef6de88050e`.
+  La spec observada sigue en MVP Profile 0.3. El runtime de ese HEAD tiene hash agregado
+  `62383a8485fa1e88fb13051ff06bc1b702a38d40f7102297179cbdfcb1919af2`; por instrucción
+  se conserva sin cambios el runtime local fijado en `59efd72` (`4a96486855b6408e7c2fc7cb7b39f3f4ff065bea5fc33fe9640da8a3dc9a6a8f`).
 - Issue upstream [#63](https://github.com/cognizant-ai-labs/agentic-web/issues/63) (política
   de pares) sigue abierto. [#32](https://github.com/cognizant-ai-labs/agentic-web/issues/32)
   (hooks oficiales) sigue abierto. El validador definitivo no está publicado; los
@@ -175,8 +193,8 @@ firma que el par no hizo.
 
 ### Pendiente
 
-Reporte EU AI Act / ISO 42001, módulo reutilizable, issue `x-rastro` y landing con scroll.
-El repositorio remoto sigue **privado**.
+Pendientes fuera del P1: issue `x-rastro` solo con aprobación explícita, aseo pre-publicación
+y despliegue solo con aprobación. El repositorio remoto sigue **privado**.
 
 ---
 
@@ -227,6 +245,12 @@ npm run dev:partner  # partner origin: http://localhost:5174
 Open <http://localhost:5173/>. The verifier is at <http://localhost:5173/verifier.html>.
 The partner is at <http://localhost:5174/>.
 
+Development defaults are `RASTRO_ORIGIN=http://localhost:5173` and
+`PARTNER_ORIGIN=http://localhost:5174`. For production, set both variables to distinct
+HTTPS origins without a trailing slash, path, or query. `npm run build:prod-example`
+builds and checks both sites with example HTTPS origins. `deploy/netlify-*.toml` prepares
+two independent site builds; replace the example domains before using those settings.
+
 Default inference is `browser://mock`: no key needed. The runtime's **⚙ AI model
 settings** panel (English only) supports BYOK. Rastro never records, traces, stores or
 exports that key.
@@ -266,8 +290,11 @@ wins, and no match means deny. Before the rules, the origin must be `http(s)` an
 in the published manifest's `allowed_peers` (or `open` mode and not in `deny_origins`).
 Origins the runtime adds after a visitor-chosen link are ignored.
 
-If the `engine.actions.execute` hook is missing or the plan shape changed, the UI shows
-**Guard inactive** and disables actions. Nothing runs without the guard.
+The states are `active`, `deny-all` (policy, manifest, or audit storage unavailable; the
+wrapper denies), and `inactive` (the hook was not installed or the plan changed shape).
+In `inactive`, the engine executes no action and protected page controls are disabled. A
+permitted write that cannot be recorded is blocked with `log-unavailable`; an unrecorded
+block is shown as unrecorded.
 
 ### Tests and build
 
@@ -275,6 +302,7 @@ If the `engine.actions.execute` hook is missing or the plan shape changed, the U
 npm test             # Vitest, no browser: core, receipts, guard, canaries
 npm run build        # main site in dist/
 npm run build:partner
+npm run build:prod-example # build parametrizado HTTPS y comprobación de marcadores
 npm run e2e          # headless Chrome over CDP; not part of npm test
 npm run preview
 npm run preview:partner
@@ -284,13 +312,19 @@ npm run preview:partner
 walks boot, the guard, the receipt exchange, both exports and the rewrite caught by the
 witness. It needs Node 22+ and Google Chrome or Chromium.
 
+### Evidence report
+
+The **Generate evidence report** control downloads JSON and Markdown from local ledger
+data, receipts, and verifier results. EU AI Act art. 12 and ISO/IEC 42001 mappings are
+technical and indicative; they do not claim compliance.
+
 ### Conformance and versions
 
 - Spec: **MVP Profile 0.3** (18 Nov 2026).
-- Spec repo at the close of milestone 2: `HEAD` `59efd72` (20 Dec 2026). The prompt
-  started from `e648b7e`. The runtime was replaced wholesale from that `HEAD`; it was
-  not patched.
-- Aggregate runtime hash: `4a96486855b6408e7c2fc7cb7b39f3f4ff065bea5fc33fe9640da8a3dc9a6a8f`.
+- Upstream HEAD checked 23 Dec 2026: `287d599e180256b79786e30e5a435ef6de88050e`.
+  Its runtime aggregate hash is `62383a8485fa1e88fb13051ff06bc1b702a38d40f7102297179cbdfcb1919af2`.
+  Per instruction, the vendored runtime remains at the verified `59efd72` pin
+  (`4a96486855b6408e7c2fc7cb7b39f3f4ff065bea5fc33fe9640da8a3dc9a6a8f`).
 - Upstream issue [#63](https://github.com/cognizant-ai-labs/agentic-web/issues/63) (peer
   policy) is still open. [#32](https://github.com/cognizant-ai-labs/agentic-web/issues/32)
   (official hooks) is still open. The definitive validator is not published; the
@@ -312,8 +346,8 @@ witness. It needs Node 22+ and Google Chrome or Chromium.
 
 ### Still open
 
-EU AI Act / ISO 42001 report, a reusable module, the `x-rastro` issue and a scroll
-landing. The remote repository stays **private**.
+Outside P1: the `x-rastro` issue only with explicit approval, pre-publication cleanup and
+deployment only with approval. The remote repository stays **private**.
 
 ---
 

@@ -1,5 +1,7 @@
 # CONTRACT — Contrato interno de Rastro
 
+> La especificación pública de formato e integración está en [`FORMAT.md`](FORMAT.md) y [`INTEGRATION.md`](INTEGRATION.md). Este documento conserva notas internas del proyecto.
+
 > Dueño: **integrador**. Este contrato describe las interfaces que ya existen en el
 > repositorio y las que el prompt 2 debe respetar. No sustituye la
 > [spec oficial](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md):
