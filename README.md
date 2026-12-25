@@ -11,14 +11,13 @@ recalcula la cadena y detecta alteraciones, incluidas reescrituras completas. To
 en el navegador: sin backend propio y sin servicios de terceros obligatorios.
 
 > **Datos simulados.** La bitácora, el archivo del segundo origen y las acciones de la
-> guardia son datos de demostración etiquetados como simulados. No se despliega, publica,
-> inscribe ni contacta a nadie sin el OK explícito de Francisco.
+> guardia son datos de demostración etiquetados como simulados.
 
 ---
 
 ## Español
 
-### Qué incluye (hito 2)
+### Qué incluye
 
 - **Sitio conforme:** `agent-manifest.json`, red resuelta en JSON de 2 agentes,
   `links.json`, CORS, descubrimiento `agent-mcp.json` y `.well-known/`, y el runtime de
@@ -67,8 +66,9 @@ Los builds de desarrollo usan `RASTRO_ORIGIN=http://localhost:5173` y
 `PARTNER_ORIGIN=http://localhost:5174` por defecto. Para producción define ambas variables
 sin barra final, ruta ni query; los dos valores deben ser orígenes HTTPS distintos.
 `npm run build:prod-example` construye y comprueba ambos sitios con orígenes HTTPS de ejemplo.
-Los archivos `deploy/netlify-*.toml` preparan dos builds independientes; reemplaza los
-dominios de ejemplo en la configuración de cada sitio antes de usarla.
+Los archivos `deploy/netlify-*.toml` preparan dos builds independientes con los orígenes
+definitivos: `https://rastro.focampo.com` (principal) y
+`https://rastro-witness.focampo.com` (par).
 
 La inferencia por defecto es `browser://mock`: no necesitas clave. El panel **⚙ AI model
 settings** del runtime (en inglés) permite configurar tu propia clave (BYOK). Rastro no
@@ -155,6 +155,13 @@ tests/                     # vectores, recibos, guardia y canarios
 
 `partner/public/rastro-core/` es una copia generada (`npm run sync:core`) y no se versiona.
 
+### Documentación
+
+- [Formato y verificación](docs/FORMAT.md): bitácora `rastro-log-v1`, recibos
+  `rastro-receipt-v1`, almacenamiento, guardia y niveles de verificación.
+- [Integración](docs/INTEGRATION.md): cómo servir `rastro-core` y conectarlo a un runtime
+  conforme.
+
 ### Formato
 
 Cada entrada: `did`, `seq`, `timestamp`, `what`, `permission`, `dataRef`, `why`, `prev`,
@@ -170,8 +177,8 @@ Los spans de un agente del par que corren en el navegador de quien llama se anot
 - Spec: **MVP Profile 0.3** (18 nov 2026).
 - HEAD de upstream comprobado el 23 dic 2026: `287d599e180256b79786e30e5a435ef6de88050e`.
   La spec observada sigue en MVP Profile 0.3. El runtime de ese HEAD tiene hash agregado
-  `62383a8485fa1e88fb13051ff06bc1b702a38d40f7102297179cbdfcb1919af2`; por instrucción
-  se conserva sin cambios el runtime local fijado en `59efd72` (`4a96486855b6408e7c2fc7cb7b39f3f4ff065bea5fc33fe9640da8a3dc9a6a8f`).
+  `62383a8485fa1e88fb13051ff06bc1b702a38d40f7102297179cbdfcb1919af2`; se conserva sin
+  cambios el runtime local fijado en `59efd72` (`4a96486855b6408e7c2fc7cb7b39f3f4ff065bea5fc33fe9640da8a3dc9a6a8f`).
 - Issue upstream [#63](https://github.com/cognizant-ai-labs/agentic-web/issues/63) (política
   de pares) sigue abierto. [#32](https://github.com/cognizant-ai-labs/agentic-web/issues/32)
   (hooks oficiales) sigue abierto. El validador definitivo no está publicado; los
@@ -193,14 +200,16 @@ Los spans de un agente del par que corren en el navegador de quien llama se anot
 
 ### Pendiente
 
-Pendientes fuera del P1: issue `x-rastro` solo con aprobación explícita, aseo pre-publicación
-y despliegue solo con aprobación. El repositorio remoto sigue **privado**.
+El validador definitivo de la spec aún no está publicado; la comprobación usa los
+provisionales `build_network.mjs --check` y `check_partner.mjs`. Actualizar el runtime
+fijado en `59efd72` al HEAD de upstream requiere una nueva verificación y una nueva copia
+en ambos orígenes.
 
 ---
 
 ## English
 
-### What this milestone includes
+### What Rastro includes
 
 - **Conformant site:** `agent-manifest.json`, a resolved 2-agent JSON network,
   `links.json`, CORS, `agent-mcp.json` and `.well-known/` discovery, and the spec runtime
@@ -249,7 +258,8 @@ Development defaults are `RASTRO_ORIGIN=http://localhost:5173` and
 `PARTNER_ORIGIN=http://localhost:5174`. For production, set both variables to distinct
 HTTPS origins without a trailing slash, path, or query. `npm run build:prod-example`
 builds and checks both sites with example HTTPS origins. `deploy/netlify-*.toml` prepares
-two independent site builds; replace the example domains before using those settings.
+two independent site builds with the final origins: `https://rastro.focampo.com` (main)
+and `https://rastro-witness.focampo.com` (partner).
 
 Default inference is `browser://mock`: no key needed. The runtime's **⚙ AI model
 settings** panel (English only) supports BYOK. Rastro never records, traces, stores or
@@ -318,12 +328,19 @@ The **Generate evidence report** control downloads JSON and Markdown from local 
 data, receipts, and verifier results. EU AI Act art. 12 and ISO/IEC 42001 mappings are
 technical and indicative; they do not claim compliance.
 
+### Documentation
+
+- [Format and verification](docs/FORMAT.md): `rastro-log-v1` ledger,
+  `rastro-receipt-v1` receipts, storage, guard, and verification levels.
+- [Integration](docs/INTEGRATION.md): how to serve `rastro-core` and connect it to a
+  conformant runtime.
+
 ### Conformance and versions
 
 - Spec: **MVP Profile 0.3** (18 Nov 2026).
 - Upstream HEAD checked 23 Dec 2026: `287d599e180256b79786e30e5a435ef6de88050e`.
   Its runtime aggregate hash is `62383a8485fa1e88fb13051ff06bc1b702a38d40f7102297179cbdfcb1919af2`.
-  Per instruction, the vendored runtime remains at the verified `59efd72` pin
+  The vendored runtime remains at the verified `59efd72` pin
   (`4a96486855b6408e7c2fc7cb7b39f3f4ff065bea5fc33fe9640da8a3dc9a6a8f`).
 - Upstream issue [#63](https://github.com/cognizant-ai-labs/agentic-web/issues/63) (peer
   policy) is still open. [#32](https://github.com/cognizant-ai-labs/agentic-web/issues/32)
@@ -346,8 +363,9 @@ technical and indicative; they do not claim compliance.
 
 ### Still open
 
-Outside P1: the `x-rastro` issue only with explicit approval, pre-publication cleanup and
-deployment only with approval. The remote repository stays **private**.
+The definitive spec validator is not published yet; checks use the provisional
+`build_network.mjs --check` and `check_partner.mjs`. Updating the runtime pinned at
+`59efd72` to upstream HEAD requires a new verification and a new copy on both origins.
 
 ---
 

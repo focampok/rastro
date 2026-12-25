@@ -3,5 +3,5 @@
   publish = "dist"
 
 [build.environment]
-  RASTRO_ORIGIN = "https://rastro.example"
-  PARTNER_ORIGIN = "https://partner.example"
+  RASTRO_ORIGIN = "https://rastro.focampo.com"
+  PARTNER_ORIGIN = "https://rastro-witness.focampo.com"
