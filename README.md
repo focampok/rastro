@@ -10,6 +10,8 @@ qué. Cada entrada se firma (Ed25519) y se enlaza al hash de la anterior. Un ver
 recalcula la cadena y detecta alteraciones, incluidas reescrituras completas. Todo corre
 en el navegador: sin backend propio y sin servicios de terceros obligatorios.
 
+**Demo en vivo:** [Rastro](https://rastro.focampo.com) · [Archivo Par](https://rastro-witness.focampo.com)
+
 > **Datos simulados.** La bitácora, el archivo del segundo origen y las acciones de la
 > guardia son datos de demostración etiquetados como simulados.
 
@@ -78,7 +80,8 @@ la registra, no la traza, no la persiste y no la exporta.
 
 1. Escribe en el chat. Pregunta por el archivo simulado para que el mock llame al par.
    Cada turno deja entradas firmadas. Tras un `remote_call` exitoso aparece
-   **Intercambiar recibos con localhost:5174**.
+   **Intercambiar recibos con <host del par>** (`rastro-witness.focampo.com` en
+   producción o `localhost:5174` en local).
 2. Ese clic pasa por la guardia. El runtime abre la ventana del par y su confirmación.
    Los dos orígenes guardan el recibo del otro.
 3. **Exportar bitácora** descarga A. En el par, **Exportar bitácora B** descarga B.
@@ -268,7 +271,8 @@ exports that key.
 ### Demo walkthrough
 
 1. Chat with the agent. Ask about the simulated archive so the mock calls the partner.
-   After a successful `remote_call`, **Exchange receipts with localhost:5174** appears.
+   After a successful `remote_call`, **Exchange receipts with <partner host>** appears
+   (`rastro-witness.focampo.com` in production or `localhost:5174` locally).
 2. That click goes through the guard. The runtime opens the partner window and its
    confirmation. Both origins store the other's receipt.
 3. **Export ledger** downloads A. On the partner, **Export ledger B** downloads B.

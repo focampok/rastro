@@ -15,7 +15,7 @@ const STRINGS = {
     "partner.error": "No se pudo cargar la red simulada: {error}",
     "partner.ledger": "Bitácora del par",
     "partner.ledgerNote":
-      "Este registrador usa su propio IndexedDB en :5174 y sus propias llaves did:key. Los recibos que recibe de Rastro quedan aquí como ancla.",
+      "Este registrador usa su propio IndexedDB en {host} y sus propias llaves did:key. Los recibos que recibe de Rastro quedan aquí como ancla.",
     "partner.export": "Exportar bitácora B",
     "partner.refresh": "Actualizar",
     "partner.count": "{entries} entradas · {agents} agentes",
@@ -53,7 +53,7 @@ const STRINGS = {
     "partner.error": "The simulated network could not load: {error}",
     "partner.ledger": "Partner ledger",
     "partner.ledgerNote":
-      "This registrar uses its own IndexedDB on :5174 and its own did:key identities. Receipts received from Rastro are stored here as anchors.",
+      "This registrar uses its own IndexedDB on {host} and its own did:key identities. Receipts received from Rastro are stored here as anchors.",
     "partner.export": "Export ledger B",
     "partner.refresh": "Refresh",
     "partner.count": "{entries} entries · {agents} agents",
@@ -108,7 +108,7 @@ function ensureScrollHint() {
 function applyLanguage() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-i18n]").forEach((element) => {
-    element.textContent = t(element.dataset.i18n);
+    element.textContent = t(element.dataset.i18n, { host: window.location.host });
   });
   const toggle = document.getElementById("partner-lang");
   if (toggle) {
