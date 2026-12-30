@@ -5,17 +5,17 @@
       "name": "rastro",
       "front_man": "rastro_desk",
       "hocon": "./rastro.network.json",
-      "description": "Rastro explica cómo se registran las decisiones de un agente con trazabilidad verificable: qué se decidió, con qué permiso, qué referencia de dato se usó, por qué y cuándo.",
+      "description": "Rastro explains how an agent's decisions are recorded with verifiable, tamper-evident traceability: what was decided, under which permission, which data reference was used, why and when.",
       "tags": [
         "agentified-website",
         "tamper-evident",
         "audit"
       ],
       "sample_queries": [
-        "¿Qué es una bitácora a prueba de alteraciones?",
-        "¿Cómo se registra una decisión y con qué permiso?",
-        "¿Qué pasa si alguien altera una entrada guardada?",
-        "¿Qué datos guarda una entrada y cuáles nunca guarda?"
+        "What is a tamper-evident ledger?",
+        "How is a decision recorded, and under which permission?",
+        "What happens if someone alters a stored entry?",
+        "What does an entry store, and what does it never store?"
       ]
     }
   ],
@@ -30,7 +30,7 @@
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Solo la red del par local en __PARTNER_ORIGIN__."
+    "note": "Only the local partner network at __PARTNER_ORIGIN__."
   },
   "deployment": {
     "mode": "static",

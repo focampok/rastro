@@ -1,11 +1,11 @@
 {
   "metadata": {
-    "description": "Rastro explica cómo se registran las decisiones de un agente con trazabilidad verificable: qué se decidió, con qué permiso, qué referencia de dato se usó, por qué y cuándo.",
+    "description": "Rastro explains how an agent's decisions are recorded with verifiable, tamper-evident traceability: what was decided, under which permission, which data reference was used, why and when.",
     "sample_queries": [
-      "¿Qué es una bitácora a prueba de alteraciones?",
-      "¿Cómo se registra una decisión y con qué permiso?",
-      "¿Qué pasa si alguien altera una entrada guardada?",
-      "¿Qué datos guarda una entrada y cuáles nunca guarda?"
+      "What is a tamper-evident ledger?",
+      "How is a decision recorded, and under which permission?",
+      "What happens if someone alters a stored entry?",
+      "What does an entry store, and what does it never store?"
     ]
   },
   "llm_config": {
@@ -13,7 +13,7 @@
   },
   "max_steps": 8,
   "link_labels": {
-    "__PARTNER_ORIGIN__/partner_archive": "Archivo Par (simulado)"
+    "__PARTNER_ORIGIN__/partner_archive": "Partner Archive (simulated)"
   },
   "commondefs": {
     "replacement_strings": {
@@ -40,7 +40,7 @@
           ]
         }
       },
-      "instructions": "You are the assistant on the {site_name} website. You help visitors understand how agent decisions are recorded with verifiable traceability and how a verifier detects alterations.\n{grounding_rules}\nHow to work:\n- For questions about the rules that govern an entry, delegate to rastro_clerk. Give it the full question; it cannot see this chat.\n- For questions about the simulated partner archive, call partner_archive exactly once. The partner is labelled 'Archivo Par (simulado)' in the consent card.\n- website_get_ledger_state returns the public summary of the ledger: agent DIDs, entry counts and latest hashes. Call it before answering questions about what has been recorded.\n{partner_rules}",
+      "instructions": "You are the assistant on the {site_name} website. You help visitors understand how agent decisions are recorded with verifiable traceability and how a verifier detects alterations.\n{grounding_rules}\nHow to work:\n- For questions about the rules that govern an entry, delegate to rastro_clerk. Give it the full question; it cannot see this chat.\n- For questions about the simulated partner archive, call partner_archive exactly once. The partner is labelled 'Partner Archive (simulated)' in the consent card.\n- website_get_ledger_state returns the public summary of the ledger: agent DIDs, entry counts and latest hashes. Call it before answering questions about what has been recorded.\n{partner_rules}",
       "tools": [
         "rastro_clerk",
         "website_get_ledger_state",

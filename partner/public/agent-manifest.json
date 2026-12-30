@@ -1,19 +1,19 @@
 {
-  "brand": "Archivo Par (simulado)",
+  "brand": "Partner Archive (simulated)",
   "networks": [
     {
       "name": "partner_archive",
       "front_man": "partner_desk",
       "hocon": "./partner_archive.network.json",
-      "description": "Archivo Par (simulado): un segundo origen agéntico con datos de demostración. Rastro puede cargar esta red para mostrar que la interacción queda registrada en su bitácora.",
+      "description": "Partner Archive (simulated): a second agentic origin with demonstration data. Rastro can load this network to show that the interaction is recorded in its ledger.",
       "tags": [
         "agentified-website",
         "simulated",
         "partner"
       ],
       "sample_queries": [
-        "¿Qué contiene el archivo simulado?",
-        "¿Cómo se consulta una ficha del archivo?"
+        "What does the simulated archive contain?",
+        "How do you look up an archive record?"
       ]
     }
   ],
@@ -28,7 +28,7 @@
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Solo la red local de Rastro en __RASTRO_ORIGIN__."
+    "note": "Only the local Rastro network at __RASTRO_ORIGIN__."
   },
   "deployment": {
     "mode": "static",

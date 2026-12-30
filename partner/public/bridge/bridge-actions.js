@@ -64,10 +64,10 @@ function lookupRecordAction() {
       simulated: true,
       record: {
         id: args.id || "SIM-001",
-        title: "Ficha simulada de archivo",
+        title: "Simulated archive record",
         date: "2026-01-15",
-        collection: "Colección de demostración",
-        note: "Registro simulado; no corresponde a ninguna persona ni documento real.",
+        collection: "Demonstration collection",
+        note: "Simulated record; it does not correspond to any real person or document.",
       },
     }),
   };
