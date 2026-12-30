@@ -6,7 +6,7 @@ import { guardUiState, translateGuardReason, witnessButtonDisabled } from "./gua
 const CORE_URL = `${location.origin}/rastro-core/index.js`;
 const RUNTIME_URL = `${location.origin}/runtime/index.js`;
 const PARTNER_URL = "__PARTNER_ORIGIN__/partner_archive";
-const MAX_ROWS = 40;
+const SHOW_STEP = 8;
 
 let core = null;
 let store = null;
@@ -16,7 +16,10 @@ let guard = null;
 let renderTimer = null;
 let lastInteraction = null;
 let witnessBusy = false;
+let bootState = { key: "chat.booting", values: {}, state: "" };
+let detailCounter = 0;
 const unpersistedGuardDecisions = [];
+const shownCounts = new Map();
 
 initI18n();
 bindControls();
@@ -32,6 +35,15 @@ function setStatus(element, text, state = "") {
   element.textContent = text;
   if (state) element.dataset.state = state;
   else delete element.dataset.state;
+}
+
+function setBootStatus(key, values = {}, state = "") {
+  bootState = { key, values, state };
+  setStatus(byId("boot-status"), t(key, values), state);
+}
+
+function renderBootStatus() {
+  setStatus(byId("boot-status"), t(bootState.key, bootState.values), bootState.state);
 }
 
 function short(value) {
@@ -100,7 +112,7 @@ function scheduleRender() {
 }
 
 async function start() {
-  setStatus(byId("boot-status"), t("chat.booting"));
+  setBootStatus("chat.booting");
   try {
     core = await import(/* @vite-ignore */ CORE_URL);
     const { boot } = await import(/* @vite-ignore */ RUNTIME_URL);
@@ -168,7 +180,7 @@ async function start() {
       if (button) button.disabled = false;
     }
 
-    setStatus(byId("boot-status"), t("chat.ready"), "ok");
+    setBootStatus("chat.ready", {}, "ok");
     if (!guard.status.hookInstalled) {
       setStatus(
         byId("guard-status"),
@@ -179,11 +191,7 @@ async function start() {
     await renderAll();
   } catch (error) {
     console.error("Rastro: runtime boot failed", error);
-    setStatus(
-      byId("boot-status"),
-      t("chat.error", { error: error?.message || String(error) }),
-      "error",
-    );
+    setBootStatus("chat.error", { error: error?.message || String(error) }, "error");
     await renderAll();
   }
 }
@@ -622,6 +630,7 @@ function harnessConfirmNote(called) {
 }
 
 async function renderAll() {
+  renderBootStatus();
   await renderLedger();
   await renderGuardPanel();
   await updateWitnessPanel();
@@ -712,9 +721,52 @@ async function renderLedger() {
       ? t("ledger.count", { entries: totalEntries, agents: agents.length })
       : "";
   }
+  await renderTamperState();
+}
+
+async function renderTamperState() {
+  if (!core || !store) return;
+  try {
+    const info = await core.tamperInfo(store);
+    const tampered = Boolean(info);
+    const restore = byId("restore-btn");
+    if (restore) restore.hidden = !tampered;
+    const banner = byId("tamper-banner");
+    if (banner) banner.hidden = !tampered;
+  } catch {
+    // tamperInfo is optional for presentation; keep the buttons hidden on failure.
+  }
 }
 
 function renderAgent(agent, entries) {
+  if (!entries.length) {
+    const block = document.createElement("details");
+    block.className = "agent-block agent-empty";
+    const summary = document.createElement("summary");
+    const inner = document.createElement("span");
+    inner.className = "agent-summary-inner";
+    const name = document.createElement("span");
+    name.className = "agent-name";
+    name.textContent = agent.agent;
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = `${t("ledger.entries")}: 0`;
+    const did = document.createElement("span");
+    did.className = "agent-did-short mono";
+    did.textContent = short(agent.did);
+    did.title = agent.did;
+    inner.append(name, tag, did);
+    summary.append(inner);
+    block.append(summary);
+
+    const meta = document.createElement("dl");
+    meta.className = "agent-meta";
+    meta.append(metaRow(t("ledger.did"), agent.did, t("ledger.copyDid")));
+    meta.append(metaRow(t("ledger.head"), agent.head || t("common.noData"), t("ledger.copyHash")));
+    block.append(meta);
+    return block;
+  }
+
   const block = document.createElement("section");
   block.className = "agent-block";
 
@@ -724,7 +776,7 @@ function renderAgent(agent, entries) {
   name.textContent = agent.agent;
   const tag = document.createElement("span");
   tag.className = "tag";
-  tag.textContent = t("ledger.entries") + `: ${entries.length}`;
+  tag.textContent = `${t("ledger.entries")}: ${entries.length}`;
   head.append(name, tag);
 
   const meta = document.createElement("dl");
@@ -734,19 +786,35 @@ function renderAgent(agent, entries) {
 
   block.append(head, meta);
 
-  if (!entries.length) {
-    block.append(message(t("ledger.empty")));
-    return block;
-  }
+  const ordered = [...entries].reverse();
+  const total = ordered.length;
+  const configured = shownCounts.get(agent.did) || SHOW_STEP;
+  const shown = Math.min(total, configured);
 
-  const visible = entries.slice(-MAX_ROWS).reverse();
   const wrapper = document.createElement("div");
-  wrapper.className = "table-wrap";
+  wrapper.className = "table-wrap ledger-wrap";
   wrapper.tabIndex = 0;
   wrapper.setAttribute("role", "region");
   wrapper.setAttribute("aria-label", t("ledger.title"));
 
   const table = document.createElement("table");
+  table.className = "ledger-table";
+  const colgroup = document.createElement("colgroup");
+  for (const cls of [
+    "col-seq",
+    "col-time",
+    "col-what",
+    "col-permission",
+    "col-ref",
+    "col-why",
+    "col-hash",
+    "col-detail",
+  ]) {
+    const col = document.createElement("col");
+    col.className = cls;
+    colgroup.append(col);
+  }
+
   const thead = document.createElement("thead");
   const headerRow = document.createElement("tr");
   for (const key of [
@@ -757,6 +825,7 @@ function renderAgent(agent, entries) {
     "ledger.col.dataRef",
     "ledger.col.why",
     "ledger.col.hash",
+    "ledger.detail",
   ]) {
     const th = document.createElement("th");
     th.scope = "col";
@@ -766,27 +835,117 @@ function renderAgent(agent, entries) {
   thead.append(headerRow);
 
   const tbody = document.createElement("tbody");
-  for (const entry of visible) {
+  for (const entry of ordered.slice(0, shown)) {
+    const whyText = entry.why === "not provided by trace" ? t("ledger.whyMissing") : entry.why;
     const row = document.createElement("tr");
-    row.append(cell(String(entry.seq)));
-    row.append(cell(formatTime(entry.timestamp)));
-    row.append(cell(entry.what));
-    row.append(cell(entry.permission));
-    row.append(copyableCell(entry.dataRef, t("ledger.copyHash")));
+    row.className = "entry-row";
+    row.append(cell(String(entry.seq), "col-seq", t("ledger.col.seq")));
+    row.append(timeCell(entry.timestamp));
     row.append(
-      cell(entry.why === "not provided by trace" ? t("ledger.whyMissing") : entry.why),
+      cell(abbreviateTokens(entry.what), "col-what", t("ledger.col.what"), entry.what),
     );
-    row.append(copyableCell(entry.hash, t("ledger.copyHash")));
-    tbody.append(row);
+    row.append(
+      cell(
+        abbreviateTokens(entry.permission),
+        "col-permission",
+        t("ledger.col.permission"),
+        entry.permission,
+      ),
+    );
+    row.append(
+      copyableCell(entry.dataRef, t("ledger.copyHash"), "col-ref", t("ledger.col.dataRef")),
+    );
+    row.append(cell(abbreviateTokens(whyText), "col-why", t("ledger.col.why"), whyText));
+    row.append(
+      copyableCell(entry.hash, t("ledger.copyHash"), "col-hash", t("ledger.col.hash")),
+    );
+
+    detailCounter += 1;
+    const detailId = `ledger-detail-${detailCounter}`;
+    const toggleCell = document.createElement("td");
+    toggleCell.className = "col-detail cell-toggle";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "detail-toggle";
+    toggle.textContent = t("ledger.detail");
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-controls", detailId);
+    toggleCell.append(toggle);
+    row.append(toggleCell);
+
+    const detailRow = document.createElement("tr");
+    detailRow.className = "detail-row";
+    detailRow.id = detailId;
+    detailRow.hidden = true;
+    const detailCell = document.createElement("td");
+    detailCell.colSpan = 8;
+    detailCell.append(entryDetail(entry));
+    detailRow.append(detailCell);
+
+    toggle.addEventListener("click", () => {
+      const opening = detailRow.hidden;
+      detailRow.hidden = !opening;
+      toggle.setAttribute("aria-expanded", String(opening));
+    });
+
+    tbody.append(row, detailRow);
   }
-  table.append(thead, tbody);
+  table.append(colgroup, thead, tbody);
   wrapper.append(table);
   block.append(wrapper);
 
-  if (entries.length > MAX_ROWS) {
-    block.append(message(t("ledger.showing", { shown: MAX_ROWS, total: entries.length }), "status"));
+  if (total > shown) {
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "button small secondary show-more";
+    more.textContent = t("ledger.showMore");
+    more.addEventListener("click", () => {
+      shownCounts.set(agent.did, shown + SHOW_STEP);
+      renderLedger();
+    });
+    block.append(more);
   }
   return block;
+}
+
+function entryDetail(entry) {
+  const detail = document.createElement("dl");
+  detail.className = "entry-detail";
+  const whyText = entry.why === "not provided by trace" ? t("ledger.whyMissing") : entry.why;
+  detail.append(detailItem(t("ledger.col.what"), entry.what));
+  detail.append(detailItem(t("ledger.col.permission"), entry.permission));
+  detail.append(detailItem(t("ledger.col.dataRef"), entry.dataRef, entry.dataRef, t("ledger.copyHash")));
+  detail.append(detailItem(t("ledger.col.why"), whyText));
+  detail.append(detailItem(t("ledger.col.time"), formatFullTime(entry.timestamp)));
+  detail.append(detailItem(t("ledger.col.hash"), entry.hash, entry.hash, t("ledger.copyHash")));
+  if (entry.prev) {
+    detail.append(detailItem(t("ledger.col.prev"), entry.prev, entry.prev, t("ledger.copyHash")));
+  }
+  return detail;
+}
+
+function detailItem(label, value, copyValue = "", copyLabel = "") {
+  const wrapper = document.createElement("div");
+  wrapper.className = "detail-item";
+  const term = document.createElement("dt");
+  term.textContent = label;
+  const description = document.createElement("dd");
+  if (copyValue) {
+    description.className = "detail-mono";
+    const text = document.createElement("span");
+    text.className = "detail-value";
+    text.textContent = value;
+    text.title = value;
+    description.append(text, copyButton(copyValue, copyLabel));
+  } else {
+    description.textContent = value;
+  }
+  wrapper.append(term, description);
+  return wrapper;
+}
+
+function abbreviateTokens(value) {
+  return String(value || "").replace(/\S{44,}/g, (token) => `${token.slice(0, 18)}…${token.slice(-8)}`);
 }
 
 function metaRow(label, value, copyLabel) {
@@ -803,16 +962,36 @@ function metaRow(label, value, copyLabel) {
   return wrapper;
 }
 
-function cell(text, className = "") {
+function cell(text, className = "", label = "", title = "") {
   const element = document.createElement("td");
   if (className) element.className = className;
+  if (label) element.dataset.label = label;
+  if (title) element.title = title;
   element.textContent = text;
   return element;
 }
 
-function copyableCell(value, label) {
+function timeCell(value) {
   const element = document.createElement("td");
-  element.className = "mono hash";
+  element.className = "col-time";
+  element.dataset.label = t("ledger.col.time");
+  const time = document.createElement("time");
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    time.textContent = String(value);
+  } else {
+    time.dateTime = date.toISOString();
+    time.textContent = formatCompactTime(date);
+    time.title = formatFullTime(value);
+  }
+  element.append(time);
+  return element;
+}
+
+function copyableCell(value, label, className = "", columnLabel = "") {
+  const element = document.createElement("td");
+  element.className = `mono hash ${className}`.trim();
+  if (columnLabel) element.dataset.label = columnLabel;
   const line = document.createElement("span");
   line.className = "hash-line";
   const text = document.createElement("span");
@@ -827,15 +1006,23 @@ function shortHash(value) {
   const text = String(value || "");
   if (!text) return t("common.noData");
   if (text.length <= 20) return text;
-  return `${text.slice(0, 10)}…${text.slice(-6)}`;
+  return `${text.slice(0, 8)}…${text.slice(-6)}`;
 }
 
-function formatTime(value) {
+function formatCompactTime(date) {
+  const pad = (number) => String(number).padStart(2, "0");
+  const day = pad(date.getDate());
+  const month = pad(date.getMonth() + 1);
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  return getLang() === "es" ? `${day}/${month} ${time}` : `${month}/${day} ${time}`;
+}
+
+function formatFullTime(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
   try {
     return date.toLocaleString(getLang() === "es" ? "es-GT" : "en-US", {
-      dateStyle: "short",
+      dateStyle: "full",
       timeStyle: "medium",
     });
   } catch {

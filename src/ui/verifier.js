@@ -305,7 +305,7 @@ function renderEntryTables(documents) {
       wrapper.setAttribute("aria-label", t("verifier.entriesTitle", { did: agent.did || "" }));
 
       const table = document.createElement("table");
-      table.className = "entries-narrow";
+      table.className = "entries-narrow entries-table";
       const thead = document.createElement("thead");
       const header = document.createElement("tr");
       for (const key of ["ledger.col.seq", "ledger.col.what", "ledger.col.hash"]) {
@@ -318,22 +318,22 @@ function renderEntryTables(documents) {
       const tbody = document.createElement("tbody");
       for (const entry of entries.slice(-12)) {
         const row = document.createElement("tr");
-        row.append(textCell(String(entry.seq ?? "")));
-        row.append(textCell(String(entry.what || "")));
+        row.append(textCell(String(entry.seq ?? ""), t("ledger.col.seq")));
+        row.append(textCell(String(entry.what || ""), t("ledger.col.what")));
         row.append(hashCell(entry.hash));
         tbody.append(row);
       }
       table.append(thead, tbody);
       wrapper.append(table);
       fragment.append(wrapper);
-      fragment.append(message(t("ledger.scrollHint"), "scroll-hint"));
     }
   }
   return fragment;
 }
 
-function textCell(value) {
+function textCell(value, label = "") {
   const cell = document.createElement("td");
+  if (label) cell.dataset.label = label;
   cell.textContent = value;
   return cell;
 }
@@ -341,10 +341,11 @@ function textCell(value) {
 function hashCell(value) {
   const cell = document.createElement("td");
   cell.className = "mono hash";
+  cell.dataset.label = t("ledger.col.hash");
   const line = document.createElement("span");
   line.className = "hash-line";
   const text = document.createElement("span");
-  text.textContent = short(value);
+  text.textContent = shortHash(value);
   text.title = value || "";
   line.append(text, copyButton(value || "", t("ledger.copyHash")));
   cell.append(line);
@@ -533,6 +534,13 @@ function short(value) {
   if (!text) return "—";
   if (text.length <= 28) return text;
   return `${text.slice(0, 14)}…${text.slice(-8)}`;
+}
+
+function shortHash(value) {
+  const text = String(value || "");
+  if (!text) return "—";
+  if (text.length <= 20) return text;
+  return `${text.slice(0, 8)}…${text.slice(-6)}`;
 }
 
 function clearInput() {

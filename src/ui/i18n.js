@@ -26,6 +26,8 @@ const STRINGS = {
     "chat.title": "Agente de Rastro",
     "chat.note":
       "La inferencia por defecto es un mock local: no necesita clave. El panel ⚙ del runtime permite configurar tu propia clave (BYOK); Rastro nunca la registra.",
+    "chat.narrowHint":
+      "El panel del runtime necesita unos 570 px de ancho; en pantallas pequeñas desplázalo horizontalmente.",
     "chat.booting": "Cargando el runtime…",
     "chat.ready": "Runtime cargado. El registrador está escuchando la traza.",
     "chat.error": "No se pudo cargar el runtime: {error}",
@@ -46,6 +48,7 @@ const STRINGS = {
     "ledger.col.dataRef": "Ref. de dato",
     "ledger.col.why": "Por qué",
     "ledger.col.hash": "Hash",
+    "ledger.col.prev": "Hash previo",
     "ledger.whyMissing": "no consta en la traza",
     "ledger.export": "Exportar bitácora",
     "report.generate": "Generar reporte de evidencia",
@@ -70,6 +73,9 @@ const STRINGS = {
       "Tu navegador no expone Ed25519 en WebCrypto. El registro y la firma están deshabilitados; no se añadió ninguna librería externa.",
     "ledger.loggerError": "Error del registrador: {error}",
     "ledger.showing": "Mostrando {shown} de {total} entradas.",
+    "ledger.showMore": "Mostrar más",
+    "ledger.detail": "Detalle",
+    "ledger.demoGroup": "Simulación de alteración",
     "ledger.privateNote":
       "La llave privada no es extraíble y se guarda solo en IndexedDB. Si había una identidad de demostración extraíble, se regenera y su cadena anterior se descarta. Borrar los datos del sitio borra la bitácora y el verificador.",
 
@@ -241,6 +247,8 @@ const STRINGS = {
     "chat.title": "Rastro agent",
     "chat.note":
       "The default inference is a local mock: no key needed. The runtime's ⚙ panel lets you configure your own key (BYOK); Rastro never records it.",
+    "chat.narrowHint":
+      "The runtime panel needs about 570 px of width; on small screens scroll it horizontally.",
     "chat.booting": "Loading the runtime…",
     "chat.ready": "Runtime loaded. The registrar is listening to the trace.",
     "chat.error": "The runtime could not load: {error}",
@@ -261,6 +269,7 @@ const STRINGS = {
     "ledger.col.dataRef": "Data ref.",
     "ledger.col.why": "Why",
     "ledger.col.hash": "Hash",
+    "ledger.col.prev": "Previous hash",
     "ledger.whyMissing": "not provided by trace",
     "ledger.export": "Export ledger",
     "report.generate": "Generate evidence report",
@@ -285,6 +294,9 @@ const STRINGS = {
       "Your browser does not expose Ed25519 in WebCrypto. Recording and signing are disabled; no external library was added.",
     "ledger.loggerError": "Registrar error: {error}",
     "ledger.showing": "Showing {shown} of {total} entries.",
+    "ledger.showMore": "Show more",
+    "ledger.detail": "Details",
+    "ledger.demoGroup": "Alteration simulation",
     "ledger.privateNote":
       "The private key is non-extractable and is stored only in IndexedDB. An older extractable demo identity is regenerated and its previous chain is dropped. Clearing this site's data clears both the ledger and the verifier.",
 

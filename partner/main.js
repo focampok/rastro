@@ -10,6 +10,8 @@ const STRINGS = {
     "partner.back": "Volver a Rastro",
     "partner.chat": "Agente del archivo",
     "partner.simulated": "simulado",
+    "partner.narrowHint":
+      "El panel del runtime necesita unos 570 px de ancho; en pantallas pequeñas desplázalo horizontalmente.",
     "partner.loading": "Cargando la red simulada…",
     "partner.loaded": "Red simulada cargada. Datos de demostración.",
     "partner.error": "No se pudo cargar la red simulada: {error}",
@@ -32,7 +34,14 @@ const STRINGS = {
     "partner.col.seq": "#",
     "partner.col.time": "Hora",
     "partner.col.what": "Qué",
+    "partner.col.permission": "Permiso",
+    "partner.col.dataRef": "Ref. de dato",
+    "partner.col.why": "Por qué",
     "partner.col.hash": "Hash",
+    "partner.col.prev": "Hash previo",
+    "partner.whyMissing": "no consta en la traza",
+    "partner.detail": "Detalle",
+    "partner.showMore": "Mostrar más",
     "partner.copy": "Copiar",
     "partner.copied": "Copiado",
     "partner.copyFailed": "No se pudo copiar; valor seleccionado",
@@ -48,6 +57,8 @@ const STRINGS = {
     "partner.back": "Back to Rastro",
     "partner.chat": "Archive agent",
     "partner.simulated": "simulated",
+    "partner.narrowHint":
+      "The runtime panel needs about 570 px of width; on small screens scroll it horizontally.",
     "partner.loading": "Loading the simulated network…",
     "partner.loaded": "Simulated network loaded. Demonstration data.",
     "partner.error": "The simulated network could not load: {error}",
@@ -70,7 +81,14 @@ const STRINGS = {
     "partner.col.seq": "#",
     "partner.col.time": "Time",
     "partner.col.what": "What",
+    "partner.col.permission": "Permission",
+    "partner.col.dataRef": "Data ref.",
+    "partner.col.why": "Why",
     "partner.col.hash": "Hash",
+    "partner.col.prev": "Previous hash",
+    "partner.whyMissing": "not provided by trace",
+    "partner.detail": "Details",
+    "partner.showMore": "Show more",
     "partner.copy": "Copy",
     "partner.copied": "Copied",
     "partner.copyFailed": "Could not copy; value selected",
@@ -95,21 +113,14 @@ function t(key, values = {}) {
   );
 }
 
-function ensureScrollHint() {
-  if (document.querySelector(".scroll-hint")) return;
-  const agents = document.getElementById("partner-agents");
-  if (!agents) return;
-  const hint = document.createElement("p");
-  hint.className = "scroll-hint";
-  hint.dataset.i18n = "partner.scrollHint";
-  agents.insertAdjacentElement("afterend", hint);
-}
-
 function applyLanguage() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-i18n]").forEach((element) => {
     element.textContent = t(element.dataset.i18n, { host: window.location.host });
   });
+  if (statusElement) {
+    setStatus(statusElement, t(statusState.key, statusState.values), statusState.state);
+  }
   const toggle = document.getElementById("partner-lang");
   if (toggle) {
     toggle.textContent = lang === "es" ? "EN" : "ES";
@@ -143,8 +154,17 @@ let logger = null;
 let guard = null;
 let engine = null;
 let renderTimer = null;
+let lastSignature = "";
+let detailCounter = 0;
+let statusState = { key: "partner.loading", values: {}, state: "" };
+const shownCounts = new Map();
+const SHOW_STEP = 8;
 
-ensureScrollHint();
+function setPartnerStatus(key, values = {}, state = "") {
+  statusState = { key, values, state };
+  setStatus(statusElement, t(key, values), state);
+}
+
 applyLanguage();
 document.getElementById("partner-lang")?.addEventListener("click", () => {
   lang = lang === "es" ? "en" : "es";
@@ -154,7 +174,7 @@ document.getElementById("partner-lang")?.addEventListener("click", () => {
     // ignore
   }
   applyLanguage();
-  renderLedger();
+  renderLedger(true);
   renderGuard();
 });
 document.getElementById("partner-export")?.addEventListener("click", async () => {
@@ -165,7 +185,7 @@ document.getElementById("partner-export")?.addEventListener("click", async () =>
     setStatus(ledgerStatus, String(error?.message || error), "error");
   }
 });
-document.getElementById("partner-refresh")?.addEventListener("click", renderLedger);
+document.getElementById("partner-refresh")?.addEventListener("click", () => renderLedger(true));
 
 start();
 
@@ -217,13 +237,13 @@ async function start() {
       exportLedger: () => core.downloadLedger(store),
     };
 
-    setStatus(statusElement, t("partner.loaded"), "ok");
+    setPartnerStatus("partner.loaded", {}, "ok");
     renderGuard();
     await renderLedger();
     setInterval(renderLedger, 2500);
   } catch (error) {
     console.error("Partner runtime boot failed", error);
-    setStatus(statusElement, t("partner.error", { error: error?.message || String(error) }), "error");
+    setPartnerStatus("partner.error", { error: error?.message || String(error) }, "error");
   }
 }
 
@@ -252,7 +272,7 @@ function renderGuard() {
       : t("partner.guardOff", { reason: guard.status.reason || "no policy" });
 }
 
-async function renderLedger() {
+async function renderLedger(force = false) {
   if (!store || !agentsElement) return;
   let agents = [];
   let witness = [];
@@ -264,7 +284,7 @@ async function renderLedger() {
     return;
   }
   agents.sort((left, right) => String(left.agent).localeCompare(String(right.agent)));
-  agentsElement.replaceChildren();
+  const rows = [];
   let total = 0;
   for (const agent of agents) {
     let entries = [];
@@ -274,6 +294,17 @@ async function renderLedger() {
       entries = [];
     }
     total += entries.length;
+    rows.push({ agent, entries });
+  }
+  const signature = JSON.stringify({
+    lang,
+    rows: rows.map(({ agent, entries }) => [agent.did, agent.agent, agent.head, entries]),
+  });
+  if (!force && signature === lastSignature) return;
+  lastSignature = signature;
+
+  agentsElement.replaceChildren();
+  for (const { agent, entries } of rows) {
     agentsElement.append(renderAgent(agent, entries));
   }
   if (!agents.length) agentsElement.append(message(t("partner.empty")));
@@ -291,6 +322,34 @@ async function renderLedger() {
 }
 
 function renderAgent(agent, entries) {
+  if (!entries.length) {
+    const block = document.createElement("details");
+    block.className = "partner-agent-block partner-agent-empty";
+    const summary = document.createElement("summary");
+    const inner = document.createElement("span");
+    inner.className = "partner-summary-inner";
+    const name = document.createElement("span");
+    name.className = "partner-agent-name";
+    name.textContent = agent.agent;
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = `${t("partner.entries")}: 0`;
+    const did = document.createElement("span");
+    did.className = "partner-agent-did-short";
+    did.textContent = short(agent.did);
+    did.title = agent.did;
+    inner.append(name, tag, did);
+    summary.append(inner);
+    block.append(summary);
+
+    const meta = document.createElement("div");
+    meta.className = "partner-meta";
+    meta.append(metaRow("did:key", agent.did));
+    meta.append(metaRow("head", agent.head || "—"));
+    block.append(meta);
+    return block;
+  }
+
   const block = document.createElement("section");
   block.className = "partner-agent-block";
   const head = document.createElement("div");
@@ -309,36 +368,152 @@ function renderAgent(agent, entries) {
   meta.append(metaRow("head", agent.head || "—"));
   block.append(meta);
 
-  if (!entries.length) {
-    block.append(message(t("partner.empty")));
-    return block;
-  }
+  const ordered = [...entries].reverse();
+  const total = ordered.length;
+  const configured = shownCounts.get(agent.did) || SHOW_STEP;
+  const shown = Math.min(total, configured);
 
   const wrapper = document.createElement("div");
-  wrapper.className = "table-wrap";
+  wrapper.className = "table-wrap ledger-wrap";
   const table = document.createElement("table");
+  table.className = "ledger-table";
+  const colgroup = document.createElement("colgroup");
+  for (const cls of [
+    "col-seq",
+    "col-time",
+    "col-what",
+    "col-permission",
+    "col-ref",
+    "col-why",
+    "col-hash",
+    "col-detail",
+  ]) {
+    const col = document.createElement("col");
+    col.className = cls;
+    colgroup.append(col);
+  }
+
   const thead = document.createElement("thead");
   const header = document.createElement("tr");
-  for (const key of ["partner.col.seq", "partner.col.time", "partner.col.what", "partner.col.hash"]) {
+  for (const key of [
+    "partner.col.seq",
+    "partner.col.time",
+    "partner.col.what",
+    "partner.col.permission",
+    "partner.col.dataRef",
+    "partner.col.why",
+    "partner.col.hash",
+    "partner.detail",
+  ]) {
     const th = document.createElement("th");
     th.scope = "col";
     th.textContent = t(key);
     header.append(th);
   }
   thead.append(header);
+
   const tbody = document.createElement("tbody");
-  for (const entry of entries.slice(-15).reverse()) {
+  for (const entry of ordered.slice(0, shown)) {
+    const whyText = entry.why === "not provided by trace" ? t("partner.whyMissing") : entry.why;
     const row = document.createElement("tr");
-    row.append(cell(String(entry.seq)));
-    row.append(cell(formatTime(entry.timestamp)));
-    row.append(cell(entry.what));
-    row.append(cell(short(entry.hash), "mono", entry.hash, true));
-    tbody.append(row);
+    row.className = "entry-row";
+    row.append(cell(String(entry.seq), "col-seq", t("partner.col.seq")));
+    row.append(timeCell(entry.timestamp));
+    row.append(cell(abbreviateTokens(entry.what), "col-what", t("partner.col.what"), entry.what));
+    row.append(
+      cell(
+        abbreviateTokens(entry.permission),
+        "col-permission",
+        t("partner.col.permission"),
+        entry.permission,
+      ),
+    );
+    row.append(copyableCell(entry.dataRef, "col-ref", t("partner.col.dataRef")));
+    row.append(cell(abbreviateTokens(whyText), "col-why", t("partner.col.why"), whyText));
+    row.append(copyableCell(entry.hash, "col-hash", t("partner.col.hash")));
+
+    detailCounter += 1;
+    const detailId = `partner-detail-${detailCounter}`;
+    const toggleCell = document.createElement("td");
+    toggleCell.className = "col-detail cell-toggle";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "detail-toggle";
+    toggle.textContent = t("partner.detail");
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-controls", detailId);
+    toggleCell.append(toggle);
+    row.append(toggleCell);
+
+    const detailRow = document.createElement("tr");
+    detailRow.className = "detail-row";
+    detailRow.id = detailId;
+    detailRow.hidden = true;
+    const detailCell = document.createElement("td");
+    detailCell.colSpan = 8;
+    detailCell.append(entryDetail(entry));
+    detailRow.append(detailCell);
+    toggle.addEventListener("click", () => {
+      const opening = detailRow.hidden;
+      detailRow.hidden = !opening;
+      toggle.setAttribute("aria-expanded", String(opening));
+    });
+    tbody.append(row, detailRow);
   }
-  table.append(thead, tbody);
+  table.append(colgroup, thead, tbody);
   wrapper.append(table);
   block.append(wrapper);
+
+  if (total > shown) {
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "button secondary show-more";
+    more.textContent = t("partner.showMore");
+    more.addEventListener("click", () => {
+      shownCounts.set(agent.did, shown + SHOW_STEP);
+      renderLedger(true);
+    });
+    block.append(more);
+  }
   return block;
+}
+
+function entryDetail(entry) {
+  const detail = document.createElement("dl");
+  detail.className = "entry-detail";
+  const whyText = entry.why === "not provided by trace" ? t("partner.whyMissing") : entry.why;
+  detail.append(detailItem(t("partner.col.what"), entry.what));
+  detail.append(detailItem(t("partner.col.permission"), entry.permission));
+  detail.append(detailItem(t("partner.col.dataRef"), entry.dataRef, entry.dataRef));
+  detail.append(detailItem(t("partner.col.why"), whyText));
+  detail.append(detailItem(t("partner.col.time"), formatFullTime(entry.timestamp)));
+  detail.append(detailItem(t("partner.col.hash"), entry.hash, entry.hash));
+  if (entry.prev) detail.append(detailItem(t("partner.col.prev"), entry.prev, entry.prev));
+  return detail;
+}
+
+function detailItem(label, value, copyValue = "") {
+  const wrapper = document.createElement("div");
+  wrapper.className = "detail-item";
+  const term = document.createElement("dt");
+  term.textContent = label;
+  const description = document.createElement("dd");
+  if (copyValue) {
+    description.className = "detail-mono";
+    const text = document.createElement("span");
+    text.className = "detail-value";
+    text.textContent = value;
+    text.title = value;
+    description.append(text, copyButton(copyValue));
+  } else {
+    description.textContent = value;
+  }
+  wrapper.append(term, description);
+  return wrapper;
+}
+
+function abbreviateTokens(value) {
+  return String(value || "").replace(/\S{44,}/g, (token) => `${token.slice(0, 18)}…${token.slice(-8)}`);
 }
 
 function metaRow(label, value) {
@@ -397,16 +572,42 @@ async function copyText(value) {
   }
 }
 
-function cell(text, className = "", title = "", copyable = false) {
+function cell(text, className = "", label = "", title = "") {
   const element = document.createElement("td");
   if (className) element.className = className;
+  if (label) element.dataset.label = label;
+  if (title) element.title = title;
+  element.textContent = text;
+  return element;
+}
+
+function timeCell(value) {
+  const element = document.createElement("td");
+  element.className = "col-time";
+  element.dataset.label = t("partner.col.time");
+  const time = document.createElement("time");
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    time.textContent = String(value);
+  } else {
+    time.dateTime = date.toISOString();
+    time.textContent = formatCompactTime(date);
+    time.title = formatFullTime(value);
+  }
+  element.append(time);
+  return element;
+}
+
+function copyableCell(value, className = "", columnLabel = "") {
+  const element = document.createElement("td");
+  element.className = `mono ${className}`.trim();
+  if (columnLabel) element.dataset.label = columnLabel;
   const line = document.createElement("span");
   line.className = "hash-line";
   const span = document.createElement("span");
-  span.textContent = copyable ? short(text) : text;
-  if (title) span.title = title;
-  line.append(span);
-  if (copyable) line.append(copyButton(title || text));
+  span.textContent = shortHash(value);
+  span.title = value || "";
+  line.append(span, copyButton(value || ""));
   element.append(line);
   return element;
 }
@@ -418,12 +619,27 @@ function short(value) {
   return `${text.slice(0, 14)}…${text.slice(-8)}`;
 }
 
-function formatTime(value) {
+function shortHash(value) {
+  const text = String(value || "");
+  if (!text) return "—";
+  if (text.length <= 20) return text;
+  return `${text.slice(0, 8)}…${text.slice(-6)}`;
+}
+
+function formatCompactTime(date) {
+  const pad = (number) => String(number).padStart(2, "0");
+  const day = pad(date.getDate());
+  const month = pad(date.getMonth() + 1);
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  return lang === "es" ? `${day}/${month} ${time}` : `${month}/${day} ${time}`;
+}
+
+function formatFullTime(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
   try {
     return date.toLocaleString(lang === "es" ? "es-GT" : "en-US", {
-      dateStyle: "short",
+      dateStyle: "full",
       timeStyle: "medium",
     });
   } catch {

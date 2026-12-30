@@ -50,17 +50,24 @@
       <section id="demo" class="workspace" aria-label="Demostración">
         <div class="card chat-card">
           <div class="card-head">
-            <h2 data-i18n="chat.title"></h2>
+            <div class="head-title">
+              <span class="step-num" aria-hidden="true">1</span>
+              <h2 data-i18n="chat.title"></h2>
+            </div>
             <span class="tag" data-i18n="common.simulated"></span>
           </div>
           <p class="muted" data-i18n="chat.note"></p>
           <div id="agent-app" class="agent-app"></div>
-          <p id="boot-status" class="status" role="status" aria-live="polite" data-i18n="chat.booting"></p>
+          <p id="boot-status" class="status" role="status" aria-live="polite"></p>
+          <p class="scroll-hint runtime-hint" data-i18n="chat.narrowHint"></p>
         </div>
 
         <aside class="card ledger-card" id="ledger" aria-labelledby="ledger-title">
           <div class="card-head">
-            <h2 id="ledger-title" data-i18n="ledger.title"></h2>
+            <div class="head-title">
+              <span class="step-num" aria-hidden="true">1</span>
+              <h2 id="ledger-title" data-i18n="ledger.title"></h2>
+            </div>
             <span id="ledger-count" class="tag"></span>
           </div>
           <p class="muted" data-i18n="ledger.note"></p>
@@ -69,6 +76,9 @@
             <button id="export-btn" type="button" class="button small" data-i18n="ledger.export"></button>
             <button id="evidence-report-btn" type="button" class="button small secondary" data-i18n="report.generate"></button>
             <button id="peer-btn" type="button" class="button small secondary" data-i18n="ledger.peer"></button>
+          </div>
+          <div class="ledger-actions demo-actions" role="group" aria-labelledby="demo-actions-label">
+            <span id="demo-actions-label" class="group-label" data-i18n="ledger.demoGroup"></span>
             <button id="tamper-btn" type="button" class="button small danger" data-i18n="ledger.tamper"></button>
             <button id="restore-btn" type="button" class="button small secondary" hidden data-i18n="ledger.restore"></button>
           </div>
@@ -76,31 +86,17 @@
           <p id="ledger-status" class="status" role="status" aria-live="polite"></p>
           <p id="tamper-banner" class="status" data-state="error" role="status" hidden data-i18n="ledger.tamperActive"></p>
           <div id="ledger-agents" class="ledger-agents"></div>
-          <p class="scroll-hint" data-i18n="ledger.scrollHint"></p>
           <p class="fineprint" data-i18n="ledger.privateNote"></p>
         </aside>
       </section>
 
-      <section class="trust-grid" aria-label="Testigos y permisos">
-        <article id="witness" class="card">
-          <div class="card-head">
-            <h2 data-i18n="witness.title"></h2>
-            <span class="tag" data-i18n="common.simulated"></span>
-          </div>
-          <p class="muted" data-i18n="witness.note"></p>
-          <div class="ledger-actions">
-            <button id="witness-btn" class="button small" type="button" hidden></button>
-            <button id="rewrite-btn" class="button small danger" type="button" data-i18n="witness.rewrite"></button>
-            <button id="restore-rewrite-btn" class="button small secondary" type="button" hidden data-i18n="witness.restoreRewrite"></button>
-          </div>
-          <p id="witness-status" class="status" role="status" aria-live="polite" data-i18n="witness.waiting"></p>
-          <p id="witness-coverage" class="fineprint"></p>
-          <p id="witness-receipts" class="fineprint"></p>
-        </article>
-
+      <section class="trust-grid" aria-label="Guardia y testigos">
         <article id="guard" class="card">
           <div class="card-head">
-            <h2 data-i18n="guard.title"></h2>
+            <div class="head-title">
+              <span class="step-num" aria-hidden="true">2</span>
+              <h2 data-i18n="guard.title"></h2>
+            </div>
             <span class="tag" data-i18n="common.simulated"></span>
             <span id="guard-badge" class="tag"></span>
           </div>
@@ -116,6 +112,25 @@
           <p id="guard-result" class="status" role="status" aria-live="polite"></p>
           <h3 class="subhead" data-i18n="guard.last"></h3>
           <div id="guard-decisions" class="guard-decisions"></div>
+        </article>
+
+        <article id="witness" class="card">
+          <div class="card-head">
+            <div class="head-title">
+              <span class="step-num" aria-hidden="true">3</span>
+              <h2 data-i18n="witness.title"></h2>
+            </div>
+            <span class="tag" data-i18n="common.simulated"></span>
+          </div>
+          <p class="muted" data-i18n="witness.note"></p>
+          <div class="ledger-actions">
+            <button id="witness-btn" class="button small" type="button" hidden></button>
+            <button id="rewrite-btn" class="button small danger" type="button" data-i18n="witness.rewrite"></button>
+            <button id="restore-rewrite-btn" class="button small secondary" type="button" hidden data-i18n="witness.restoreRewrite"></button>
+          </div>
+          <p id="witness-status" class="status" role="status" aria-live="polite" data-i18n="witness.waiting"></p>
+          <p id="witness-coverage" class="fineprint"></p>
+          <p id="witness-receipts" class="fineprint"></p>
         </article>
       </section>
 
